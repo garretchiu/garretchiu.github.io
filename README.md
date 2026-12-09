@@ -22,4 +22,4 @@ Edit the documented constants at the top of `src/protein.js`: `REPULSION_RADIUS`
 
 ## Deploy
 
-For Netlify, set the build command to `npm run build` and publish directory to `dist`. For GitHub Pages, build and publish the contents of `dist` with GitHub Actions or a Pages branch. If the repository is published at a project subpath rather than a root domain, configure Vite's `base` in `vite.config.js` to that path before building.
+For Netlify, set the build command to `npm run build` and publish directory to `dist`. For GitHub Pages, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** and publish the `dist` artifact. Vite uses `base: './'` in `vite.config.js`, and runtime asset URLs are built from `import.meta.env.BASE_URL`, so the site works when hosted below a domain root.

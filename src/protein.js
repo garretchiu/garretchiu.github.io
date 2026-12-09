@@ -24,7 +24,7 @@ export async function startProtein(canvas) {
   scene.add(new THREE.AmbientLight(0xffffff,2));
   const light=new THREE.PointLight(0x82e7dc,48); light.position.set(-3,4,6); scene.add(light);
   let atoms=[];
-  try { atoms=parsePDB(await (await fetch('/1tyf.pdb')).text()); } catch { return; }
+  try { atoms=parsePDB(await (await fetch(`${import.meta.env.BASE_URL}1tyf.pdb`)).text()); } catch { return; }
   if(!atoms.length)return;
   const chains=[...new Set(atoms.map(a=>a.chain))], grouped=new Map(chains.map(c=>[c,[]])); atoms.forEach(a=>grouped.get(a.chain).push(a));
   let links=[]; for(const arr of grouped.values()) for(let i=1;i<arr.length;i++) if(Math.hypot(arr[i].x-arr[i-1].x,arr[i].y-arr[i-1].y,arr[i].z-arr[i-1].z)<=4.5) links.push([atoms.indexOf(arr[i-1]),atoms.indexOf(arr[i])]);
