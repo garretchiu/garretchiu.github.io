@@ -263,7 +263,7 @@ export async function startMolecularMorph(canvas) {
       const ar = a[0].getBoundingClientRect(), br = b[0].getBoundingClientRect();
       return Math.abs((ar.top + ar.bottom) / 2 - center) - Math.abs((br.top + br.bottom) / 2 - center);
     })[0];
-    if (active) morphTo(active[1]);
+    if (active && (currentShape !== 'protein' || active[1] === 'protein')) morphTo(active[1]);
   }, {rootMargin: '-22% 0px -48% 0px', threshold: 0});
   for (const [element] of sections) sectionObserver.observe(element);
 
