@@ -30,8 +30,10 @@ export async function startMolecularMorph(canvas) {
   const root = new THREE.Group();
   root.position.x = 1.35;
   scene.add(root);
-  const from = targets.nucleotides.slice();
-  const to = targets.nucleotides.slice();
+  const from = targets.protein.positions.slice();
+  const to = targets.protein.positions.slice();
+  const fromColors = targets.protein.colors.slice();
+  const toColors = targets.protein.colors.slice();
   const drift = new Float32Array(count * 3);
   const tone = new Float32Array(count);
   let randomState = 0x4d4f4c45;
@@ -53,6 +55,8 @@ export async function startMolecularMorph(canvas) {
   geometry.setAttribute('position', new THREE.BufferAttribute(from, 3).setUsage(THREE.DynamicDrawUsage));
   geometry.setAttribute('aFrom', new THREE.BufferAttribute(from, 3).setUsage(THREE.DynamicDrawUsage));
   geometry.setAttribute('aTo', new THREE.BufferAttribute(to, 3).setUsage(THREE.DynamicDrawUsage));
+  geometry.setAttribute('aFromColor', new THREE.BufferAttribute(fromColors, 3).setUsage(THREE.DynamicDrawUsage));
+  geometry.setAttribute('aToColor', new THREE.BufferAttribute(toColors, 3).setUsage(THREE.DynamicDrawUsage));
   geometry.setAttribute('aDrift', new THREE.BufferAttribute(drift, 3));
   geometry.setAttribute('aTone', new THREE.BufferAttribute(tone, 1));
   geometry.setDrawRange(0, count);
@@ -77,19 +81,21 @@ export async function startMolecularMorph(canvas) {
   root.add(particles);
 
   const pointer = new THREE.Vector2(10, 10);
+  let pointerActive = false;
   const setPointer = event => {
     pointer.set(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2);
     uniforms.uPointer.value.copy(pointer);
     uniforms.uPointerActive.value = reducedMotion ? 0 : 1;
+    pointerActive = !reducedMotion;
   };
-  const clearPointer = () => { uniforms.uPointerActive.value = 0; };
+  const clearPointer = () => { uniforms.uPointerActive.value = 0; pointerActive = false; };
   const onPointerOut = event => { if (!event.relatedTarget) clearPointer(); };
   const onVisibilityChange = () => { hidden = document.hidden; lastTime = 0; };
   window.addEventListener('pointermove', setPointer, {passive: true});
   window.addEventListener('blur', clearPointer);
   window.addEventListener('pointerout', onPointerOut);
 
-  let currentShape = 'nucleotides';
+  let currentShape = 'protein';
   let transitionStart = 0;
   let transitionDuration = 1.9;
   let hidden = document.hidden;
@@ -111,9 +117,13 @@ export async function startMolecularMorph(canvas) {
       from[i + 2] = from[i + 2] + (to[i + 2] - from[i + 2]) * blend + drift[i + 2] * burst;
     }
     const matched = matchTargetToCurrent(targets[name], from, targetOrders[name]);
-    to.set(matched);
+    to.set(matched.positions);
+    for (let i = 0; i < fromColors.length; i++) fromColors[i] += (toColors[i] - fromColors[i]) * blend;
+    toColors.set(matched.colors);
     geometry.attributes.aFrom.needsUpdate = true;
     geometry.attributes.aTo.needsUpdate = true;
+    geometry.attributes.aFromColor.needsUpdate = true;
+    geometry.attributes.aToColor.needsUpdate = true;
     geometry.attributes.position.needsUpdate = true;
     currentShape = name;
     transitionStart = elapsed;
@@ -176,8 +186,10 @@ export async function startMolecularMorph(canvas) {
     uniforms.uTime.value = elapsed;
     uniforms.uProgress.value = transitionDuration === 0 ? 1 : Math.min(1, (elapsed - transitionStart) / transitionDuration);
     if (!reducedMotion) {
-      root.rotation.y = Math.sin(elapsed * 0.14) * 0.06;
-      root.rotation.x = Math.sin(elapsed * 0.11) * 0.025;
+      const targetYaw = (pointerActive ? pointer.x * 0.52 : 0) + Math.sin(elapsed * 0.14) * 0.035;
+      const targetPitch = (pointerActive ? -pointer.y * 0.38 : 0) + Math.sin(elapsed * 0.11) * 0.02;
+      root.rotation.y += (targetYaw - root.rotation.y) * Math.min(1, dt * 5.5);
+      root.rotation.x += (targetPitch - root.rotation.x) * Math.min(1, dt * 5.5);
     }
     renderer.render(scene, camera);
   }

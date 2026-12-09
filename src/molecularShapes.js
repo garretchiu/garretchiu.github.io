@@ -3,10 +3,11 @@ import {MOLECULAR_PARTICLE_CONFIG} from './molecularConfig.js';
 
 const atomGeometry = new THREE.SphereGeometry(1, 7, 5);
 const bondGeometry = new THREE.CylinderGeometry(1, 1, 1, 6, 1);
-const structureMaterial = new THREE.MeshBasicMaterial({color: 0xffffff});
+const structureMaterial = new THREE.MeshBasicMaterial({color: '#687075'});
 const yAxis = new THREE.Vector3(0, 1, 0);
 const edgeA = new THREE.Vector3();
 const edgeB = new THREE.Vector3();
+const chainColors = ['#d879d6', '#c36262', '#a8e198', '#1598c7', '#d27473', '#9e7bad', '#94a0c0', '#7acfb2', '#a5cf4f', '#81c177', '#bfae8d', '#e6abb1', '#d6d671', '#80b3a0'];
 
 function addAtom(group, position, radius = 0.09) {
   const mesh = new THREE.Mesh(atomGeometry, structureMaterial);
@@ -129,6 +130,96 @@ function createAminoAcidTarget(chains) {
   return group;
 }
 
+function makeProteinRibbon(residues, center, scale, width, arrow = false) {
+  const points = residues.map(residue => new THREE.Vector3(...residue.atoms.CA).sub(center).multiplyScalar(scale));
+  const directions = [];
+  residues.forEach((residue, i) => {
+    const tangent = points[Math.min(i + 1, points.length - 1)].clone().sub(points[Math.max(i - 1, 0)]).normalize();
+    let side;
+    if (residue.atoms.N && residue.atoms.C) {
+      const n = new THREE.Vector3(...residue.atoms.N).sub(new THREE.Vector3(...residue.atoms.CA));
+      const c = new THREE.Vector3(...residue.atoms.C).sub(new THREE.Vector3(...residue.atoms.CA));
+      side = n.cross(c).cross(tangent).normalize();
+    }
+    if (!side || side.lengthSq() < 0.01) {
+      const up = Math.abs(tangent.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+      side = tangent.clone().cross(up).cross(tangent).normalize();
+    }
+    if (i && side.dot(directions[i - 1]) < 0) side.negate();
+    directions.push(side);
+  });
+  const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+  const steps = (points.length - 1) * 3 + 1;
+  const position = new Float32Array(steps * 6);
+  const indices = [];
+  for (let i = 0; i < steps; i++) {
+    const t = i / (steps - 1);
+    const scaled = t * (points.length - 1);
+    const segment = Math.min(points.length - 2, Math.floor(scaled));
+    const fraction = scaled - segment;
+    const tangent = curve.getTangent(t).normalize();
+    const side = directions[segment].clone().lerp(directions[segment + 1], fraction);
+    side.addScaledVector(tangent, -side.dot(tangent)).normalize();
+    const taper = arrow ? Math.max(0, Math.min(1, ((1 - t) * (steps - 1)) / 5)) : 1;
+    const centerPoint = curve.getPoint(t);
+    const halfWidth = width * taper;
+    const o = i * 6;
+    position[o] = centerPoint.x + side.x * halfWidth;
+    position[o + 1] = centerPoint.y + side.y * halfWidth;
+    position[o + 2] = centerPoint.z + side.z * halfWidth;
+    position[o + 3] = centerPoint.x - side.x * halfWidth;
+    position[o + 4] = centerPoint.y - side.y * halfWidth;
+    position[o + 5] = centerPoint.z - side.z * halfWidth;
+    if (i < steps - 1) {
+      const left = i * 2, right = left + 1, nextLeft = left + 2, nextRight = left + 3;
+      indices.push(left, right, nextLeft, right, nextRight, nextLeft);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function createProteinTarget(chains) {
+  const allCA = chains.flatMap(chain => chain.residues.filter(residue => residue.atoms.CA).map(residue => new THREE.Vector3(...residue.atoms.CA)));
+  const bounds = new THREE.Box3().setFromPoints(allCA);
+  const center = bounds.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  const scale = 4.2 / Math.max(size.x, size.y, size.z);
+  const group = new THREE.Group();
+
+  chains.forEach((chain, chainIndex) => {
+    const material = new THREE.MeshBasicMaterial({color: chainColors[chainIndex % chainColors.length], side: THREE.DoubleSide});
+    let run = [];
+    let runType = null;
+    const flush = () => {
+      if (run.length > 1) {
+        const geometry = runType === 'loop'
+          ? new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run.map(residue => new THREE.Vector3(...residue.atoms.CA).sub(center).multiplyScalar(scale)), false, 'centripetal'), (run.length - 1) * 5, 0.027, 5, false)
+          : makeProteinRibbon(run, center, scale, runType === 'sheet' ? 0.23 : 0.12, runType === 'sheet');
+        group.add(new THREE.Mesh(geometry, material));
+      }
+      run = [];
+      runType = null;
+    };
+    let previous = null;
+    for (const residue of chain.residues) {
+      if (!residue.atoms.CA) { flush(); previous = null; continue; }
+      const currentType = residue.secondary;
+      const ca = new THREE.Vector3(...residue.atoms.CA);
+      if (previous && ca.distanceTo(new THREE.Vector3(...previous.atoms.CA)) > 4.5) flush();
+      if (run.length && currentType !== runType) flush();
+      runType = currentType;
+      run.push(residue);
+      previous = residue;
+    }
+    flush();
+  });
+  return group;
+}
+
 function createDnaTarget() {
   const group = new THREE.Group();
   const basePairs = 32;
@@ -167,6 +258,7 @@ function sampleSurface(group, count, seed) {
     if (object.isMesh) triangleCount += (object.geometry.index?.count ?? object.geometry.attributes.position.count) / 3;
   });
   const triangles = new Float32Array(triangleCount * 9);
+  const triangleColors = new Float32Array(triangleCount * 3);
   const cumulativeAreas = new Float32Array(triangleCount);
   const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
   let index = 0, totalArea = 0;
@@ -191,14 +283,17 @@ function sampleSurface(group, count, seed) {
       triangles[offset] = va.x; triangles[offset + 1] = va.y; triangles[offset + 2] = va.z;
       triangles[offset + 3] = vb.x; triangles[offset + 4] = vb.y; triangles[offset + 5] = vb.z;
       triangles[offset + 6] = vc.x; triangles[offset + 7] = vc.y; triangles[offset + 8] = vc.z;
+      const color = object.material?.color ?? new THREE.Color(0x687075);
+      triangleColors.set([color.r, color.g, color.b], index * 3);
       totalArea += area;
       cumulativeAreas[index] = totalArea;
       index++;
     }
   });
-  if (!index || totalArea === 0) return new Float32Array(count * 3);
+  if (!index || totalArea === 0) return {positions: new Float32Array(count * 3), colors: new Float32Array(count * 3)};
 
   const output = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
   let state = seed >>> 0;
   const random = () => {
     state = (1664525 * state + 1013904223) >>> 0;
@@ -219,8 +314,9 @@ function sampleSurface(group, count, seed) {
     output[out] = triangles[offset] * wa + triangles[offset + 3] * wb + triangles[offset + 6] * wc;
     output[out + 1] = triangles[offset + 1] * wa + triangles[offset + 4] * wb + triangles[offset + 7] * wc;
     output[out + 2] = triangles[offset + 2] * wa + triangles[offset + 5] * wb + triangles[offset + 8] * wc;
+    colors[out] = colors[out + 1] = colors[out + 2] = triangleColors[low * 3];
   }
-  return output;
+  return {positions: output, colors};
 }
 
 function disposeShape(group) {
@@ -256,18 +352,21 @@ function pointOrder(points) {
 
 function matchTargetToCurrent(target, current, toOrder) {
   const fromOrder = pointOrder(current);
-  const matched = new Float32Array(target.length);
+  const matched = new Float32Array(target.positions.length);
+  const matchedColors = new Float32Array(target.colors.length);
   const count = current.length / 3;
   for (let rank = 0; rank < count; rank++) {
     const from = fromOrder[rank] * 3;
     const to = toOrder[rank] * 3;
-    matched.set(target.subarray(to, to + 3), from);
+    matched.set(target.positions.subarray(to, to + 3), from);
+    matchedColors.set(target.colors.subarray(to, to + 3), from);
   }
-  return matched;
+  return {positions: matched, colors: matchedColors};
 }
 
 export function buildParticleTargets(chains, count) {
   const shapeBuilders = {
+    protein: () => createProteinTarget(chains),
     nucleotides: () => createNucleotideTarget(),
     aminoAcids: () => createAminoAcidTarget(chains),
     dna: () => createDnaTarget()
@@ -278,7 +377,7 @@ export function buildParticleTargets(chains, count) {
     targets[name] = sampleSurface(shape, count, MOLECULAR_PARTICLE_CONFIG.targetSeeds[name]);
     disposeShape(shape);
   }
-  const targetOrders = Object.fromEntries(Object.entries(targets).map(([name, points]) => [name, pointOrder(points)]));
+  const targetOrders = Object.fromEntries(Object.entries(targets).map(([name, target]) => [name, pointOrder(target.positions)]));
   return {targets, targetOrders};
 }
 
