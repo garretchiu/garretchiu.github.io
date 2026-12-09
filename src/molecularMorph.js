@@ -182,6 +182,8 @@ export async function startMolecularMorph(canvas) {
   let entranceDuration = ENTRANCE_DURATION;
   let proteinOpacity = 1;
   let particleOpacity = 0;
+  let aboutVisible = false;
+  let aboutProteinOpacity = 1;
   let proteinOpacityFrom = proteinOpacity;
   let proteinOpacityTo = 1;
   let particleOpacityFrom = particleOpacity;
@@ -262,8 +264,10 @@ export async function startMolecularMorph(canvas) {
     .map(([selector, shape]) => [document.querySelector(selector), shape])
     .filter(([element]) => element);
   const visibility = new Map(sections.map(([element]) => [element, false]));
+  const aboutSection = document.querySelector('#about');
   const sectionObserver = new IntersectionObserver(entries => {
     for (const entry of entries) visibility.set(entry.target, entry.isIntersecting);
+    aboutVisible = visibility.get(aboutSection) ?? false;
     const active = sections.filter(([element]) => visibility.get(element)).sort((a, b) => {
       const center = innerHeight * 0.42;
       const ar = a[0].getBoundingClientRect(), br = b[0].getBoundingClientRect();
@@ -345,8 +349,11 @@ export async function startMolecularMorph(canvas) {
     const particleBlend = THREE.MathUtils.smoothstep(stageBlend, particleFadeStart, particleFadeEnd);
     proteinOpacity = proteinOpacityFrom + (proteinOpacityTo - proteinOpacityFrom) * proteinBlend;
     particleOpacity = particleOpacityFrom + (particleOpacityTo - particleOpacityFrom) * particleBlend;
-    setProteinOpacity(proteinOpacity * entranceOpacity);
-    uniforms.uOpacity.value = particleOpacity + (currentShape === 'protein' ? entranceDotsOpacity : 0);
+    const targetAboutOpacity = aboutVisible ? 0.22 : 1;
+    aboutProteinOpacity += (targetAboutOpacity - aboutProteinOpacity) * Math.min(1, dt * 3.2);
+    setProteinOpacity(proteinOpacity * entranceOpacity * aboutProteinOpacity);
+    uniforms.uOpacity.value = (particleOpacity + (currentShape === 'protein' ? entranceDotsOpacity : 0))
+      * (currentShape === 'protein' ? aboutProteinOpacity : 1);
     if (!reducedMotion && entrancePhase === 'done') {
       const targetYaw = dragging ? dragYaw : dragYaw + (pointerActive ? pointer.x * 0.22 : 0) + Math.sin(elapsed * 0.14) * 0.035;
       const targetPitch = dragging ? dragPitch : dragPitch + (pointerActive ? -pointer.y * 0.14 : 0) + Math.sin(elapsed * 0.11) * 0.02;
