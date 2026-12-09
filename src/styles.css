@@ -61,6 +61,7 @@ em { font-family: var(--serif); font-weight: 400; color: var(--accent); letter-s
 .section-label { border-top: 1px solid var(--line); padding-top: 14px; }
 .section-label span { color: var(--accent); margin-right: 4px; }
 .about-grid { display: grid; grid-template-columns: 1fr; align-items: center; margin-top: 56px; }
+.about-copy { transform: translateX(-58px); }
 .portrait { height: 350px; max-width: 330px; position: relative; display: grid; place-items: center; border: 1px solid #e0e3e4; background: radial-gradient(ellipse at 50% 45%, #f1f3f3, #fafbfb 68%); overflow: hidden; }
 .portrait:before, .portrait:after { content: ''; position: absolute; border: 1px solid rgba(59,69,74,.12); border-radius: 50%; width: 250px; height: 250px; }
 .portrait:after { width: 190px; height: 190px; }
@@ -142,6 +143,7 @@ footer i { color: var(--accent); font-style: normal; padding-left: 5px; }
   .scroll-cue { left: 6%; bottom: 30px; font-size: 9px; }
   .content-section { padding-top: 82px; padding-bottom: 76px; }
   .about-grid { grid-template-columns: 1fr; gap: 28px; margin-top: 32px; }
+  .about-copy { transform: none; }
   .portrait { height: 230px; max-width: none; }
   .about-copy h2, .section-heading h2, .skills-section > h2 { font-size: 42px; }
   .timeline-item { grid-template-columns: 1fr 30px 2.3fr; gap: 10px; }
