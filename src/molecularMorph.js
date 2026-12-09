@@ -22,15 +22,28 @@ export async function startMolecularMorph(canvas) {
   const count = innerWidth <= config.mobileBreakpoint
     ? config.mobileCount
     : (navigator.hardwareConcurrency <= 4 ? config.reducedDesktopCount : config.desktopCount);
-  const {targets, targetOrders} = buildParticleTargets(chains, count);
+  const {targets, targetOrders, proteinModel} = buildParticleTargets(chains, count);
 
   const scene = new THREE.Scene();
+  scene.add(new THREE.AmbientLight(0xffffff, 1.15));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.7);
+  keyLight.position.set(-3.5, 4.5, 6);
+  scene.add(keyLight);
+  const fillLight = new THREE.DirectionalLight(0xdde8ff, 0.45);
+  fillLight.position.set(4, -2, -3);
+  scene.add(fillLight);
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
   camera.position.set(0, 0, 8.4);
   const root = new THREE.Group();
   root.position.x = innerWidth <= 800 ? 0 : 1.35;
   root.scale.setScalar(innerWidth <= 800 ? 0.76 : 1);
   scene.add(root);
+  root.add(proteinModel);
+  const proteinMaterials = new Set();
+  proteinModel.traverse(object => { if (object.material) proteinMaterials.add(object.material); });
+  const setProteinOpacity = opacity => {
+    for (const proteinMaterial of proteinMaterials) proteinMaterial.opacity = opacity;
+  };
   const from = targets.protein.positions.slice();
   const to = targets.protein.positions.slice();
   const fromColors = targets.protein.colors.slice();
@@ -87,33 +100,6 @@ export async function startMolecularMorph(canvas) {
   const particles = new THREE.Points(geometry, material);
   particles.frustumCulled = false;
   root.add(particles);
-
-  const proteinGeometry = new THREE.BufferGeometry();
-  const proteinPositions = targets.protein.positions;
-  proteinGeometry.setAttribute('position', new THREE.BufferAttribute(proteinPositions, 3));
-  proteinGeometry.setAttribute('aFrom', new THREE.BufferAttribute(proteinPositions, 3));
-  proteinGeometry.setAttribute('aTo', new THREE.BufferAttribute(proteinPositions, 3));
-  proteinGeometry.setAttribute('aFromColor', new THREE.BufferAttribute(targets.protein.colors, 3));
-  proteinGeometry.setAttribute('aToColor', new THREE.BufferAttribute(targets.protein.colors, 3));
-  proteinGeometry.setAttribute('aDrift', new THREE.BufferAttribute(drift, 3));
-  proteinGeometry.setAttribute('aTone', new THREE.BufferAttribute(tone, 1));
-  proteinGeometry.setDrawRange(0, count);
-  const proteinUniforms = THREE.UniformsUtils.clone(uniforms);
-  proteinUniforms.uProgress.value = 1;
-  proteinUniforms.uMotion.value = 0;
-  proteinUniforms.uBurst.value = 0;
-  proteinUniforms.uPointerActive.value = 0;
-  proteinUniforms.uOpacity.value = reducedMotion ? 0.96 : 0;
-  const proteinMaterial = new THREE.ShaderMaterial({
-    uniforms: proteinUniforms,
-    vertexShader: particleVertexShader,
-    fragmentShader: particleFragmentShader,
-    transparent: true,
-    depthWrite: false
-  });
-  const proteinDots = new THREE.Points(proteinGeometry, proteinMaterial);
-  proteinDots.frustumCulled = false;
-  root.add(proteinDots);
 
   const pointer = new THREE.Vector2(10, 10);
   let pointerActive = false;
@@ -182,21 +168,24 @@ export async function startMolecularMorph(canvas) {
   window.addEventListener('pointerout', onPointerOut);
 
   let currentShape = 'protein';
-  let proteinOpacity = reducedMotion ? 0.96 : 0;
+  let proteinOpacity = reducedMotion ? 1 : 0;
   let particleOpacity = reducedMotion ? 0 : 0.88;
   let proteinOpacityFrom = proteinOpacity;
-  let proteinOpacityTo = 0.96;
+  let proteinOpacityTo = 1;
   let particleOpacityFrom = particleOpacity;
   let particleOpacityTo = 0;
   let proteinFadeStart = 0.08;
   let proteinFadeEnd = 0.92;
-  let particleFadeStart = 0.18;
-  let particleFadeEnd = 0.78;
+  let particleFadeStart = 0.26;
+  let particleFadeEnd = 1;
   let transitionStart = 0;
   let transitionDuration = reducedMotion ? 0 : 5.2;
   let hidden = document.hidden;
   let lastTime = 0;
   let elapsed = 0;
+  let frameTime = 0;
+  let frameCount = 0;
+  let qualityCount = count;
 
   function morphTo(name) {
     if (!targets[name] || name === currentShape) return;
@@ -221,21 +210,21 @@ export async function startMolecularMorph(canvas) {
     geometry.attributes.position.needsUpdate = true;
     currentShape = name;
     transitionStart = elapsed;
-    transitionDuration = reducedMotion ? 0 : 4.8;
+    transitionDuration = reducedMotion ? 0 : 4.4;
     uniforms.uProgress.value = reducedMotion ? 1 : 0;
     uniforms.uBurst.value = 1;
     proteinOpacityFrom = proteinOpacity;
-    proteinOpacityTo = name === 'protein' ? 0.96 : 0;
+    proteinOpacityTo = name === 'protein' ? 1 : 0;
     particleOpacityFrom = particleOpacity;
-    particleOpacityTo = name === 'protein' ? 0 : 0.92;
-    proteinFadeStart = name === 'protein' ? 0.08 : 0.5;
-    proteinFadeEnd = name === 'protein' ? 0.88 : 1;
-    particleFadeStart = name === 'protein' ? 0.18 : 0.76;
-    particleFadeEnd = name === 'protein' ? 0.8 : 1;
+    particleOpacityTo = name === 'protein' ? 0 : 0.94;
+    proteinFadeStart = name === 'protein' ? 0.08 : 0.42;
+    proteinFadeEnd = name === 'protein' ? 0.86 : 1;
+    particleFadeStart = name === 'protein' ? 0.1 : 0.48;
+    particleFadeEnd = name === 'protein' ? 0.78 : 1;
     if (reducedMotion) {
       proteinOpacity = proteinOpacityTo;
       particleOpacity = particleOpacityTo;
-      proteinUniforms.uOpacity.value = proteinOpacity;
+      setProteinOpacity(proteinOpacity);
       uniforms.uOpacity.value = particleOpacity;
     }
     const label = document.querySelector('#molecular-stage');
@@ -268,7 +257,6 @@ export async function startMolecularMorph(canvas) {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     uniforms.uPixelRatio.value = Math.min(devicePixelRatio, width <= 700 ? 1.25 : 1.75);
-    proteinUniforms.uPixelRatio.value = uniforms.uPixelRatio.value;
   }
   resize();
   window.addEventListener('resize', resize);
@@ -281,6 +269,20 @@ export async function startMolecularMorph(canvas) {
     const dt = Math.min(0.05, (now - lastTime) / 1000 || 0);
     lastTime = now;
     elapsed += dt;
+    frameTime += dt;
+    frameCount++;
+    if (frameTime > 2) {
+      const fps = frameCount / frameTime;
+      if (fps < 42 && qualityCount > Math.min(count, 7000)) {
+        qualityCount = Math.max(Math.min(count, 7000), Math.floor(qualityCount * 0.78));
+        geometry.setDrawRange(0, qualityCount);
+      } else if (fps > 57 && qualityCount < count) {
+        qualityCount = Math.min(count, qualityCount + 3000);
+        geometry.setDrawRange(0, qualityCount);
+      }
+      frameTime = 0;
+      frameCount = 0;
+    }
     uniforms.uTime.value = elapsed;
     uniforms.uProgress.value = transitionDuration === 0 ? 1 : Math.min(1, (elapsed - transitionStart) / transitionDuration);
     const stageBlend = ease(uniforms.uProgress.value);
@@ -288,11 +290,8 @@ export async function startMolecularMorph(canvas) {
     const particleBlend = THREE.MathUtils.smoothstep(stageBlend, particleFadeStart, particleFadeEnd);
     proteinOpacity = proteinOpacityFrom + (proteinOpacityTo - proteinOpacityFrom) * proteinBlend;
     particleOpacity = particleOpacityFrom + (particleOpacityTo - particleOpacityFrom) * particleBlend;
-    proteinUniforms.uTime.value = elapsed;
-    proteinUniforms.uOpacity.value = proteinOpacity;
+    setProteinOpacity(proteinOpacity);
     uniforms.uOpacity.value = particleOpacity;
-    particles.visible = particleOpacity > 0.001;
-    proteinDots.visible = proteinOpacity > 0.001;
     if (!reducedMotion) {
       const targetYaw = dragging ? dragYaw : dragYaw + (pointerActive ? pointer.x * 0.22 : 0) + Math.sin(elapsed * 0.14) * 0.035;
       const targetPitch = dragging ? dragPitch : dragPitch + (pointerActive ? -pointer.y * 0.14 : 0) + Math.sin(elapsed * 0.11) * 0.02;
@@ -315,9 +314,7 @@ export async function startMolecularMorph(canvas) {
     window.removeEventListener('resize', resize);
     document.removeEventListener('visibilitychange', onVisibilityChange);
     geometry.dispose();
-    proteinGeometry.dispose();
     material.dispose();
-    proteinMaterial.dispose();
     renderer.dispose();
   }, {once: true});
 }
