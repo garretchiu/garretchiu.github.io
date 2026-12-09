@@ -72,6 +72,12 @@ export async function startMolecularMorph(canvas) {
     drift[o + 1] = Math.sin(angle) * radial;
     drift[o + 2] = z;
     tone[i] = random();
+    if (!reducedMotion) {
+      const spread = 0.48 + tone[i] * 0.58;
+      from[o] += drift[o] * spread;
+      from[o + 1] += drift[o + 1] * spread;
+      from[o + 2] += drift[o + 2] * spread;
+    }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(from, 3).setUsage(THREE.DynamicDrawUsage));
@@ -83,13 +89,14 @@ export async function startMolecularMorph(canvas) {
   geometry.setAttribute('aTone', new THREE.BufferAttribute(tone, 1));
   geometry.setDrawRange(0, count);
   const uniforms = {
-    uProgress: {value: 1},
+    uProgress: {value: reducedMotion ? 1 : 0},
     uTime: {value: 0},
     uPixelRatio: {value: 1},
     uPointerActive: {value: 0},
     uMotion: {value: reducedMotion ? 0 : 1},
+    uBurst: {value: 0},
     uPointer: {value: new THREE.Vector2(10, 10)},
-    uOpacity: {value: 0}
+    uOpacity: {value: reducedMotion ? 0 : 0.88}
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -118,14 +125,18 @@ export async function startMolecularMorph(canvas) {
   window.addEventListener('pointerout', onPointerOut);
 
   let currentShape = 'protein';
-  let proteinOpacity = 1;
-  let particleOpacity = 0;
-  let proteinOpacityFrom = 1;
+  let proteinOpacity = reducedMotion ? 1 : 0;
+  let particleOpacity = reducedMotion ? 0 : 0.88;
+  let proteinOpacityFrom = proteinOpacity;
   let proteinOpacityTo = 1;
-  let particleOpacityFrom = 0;
+  let particleOpacityFrom = particleOpacity;
   let particleOpacityTo = 0;
+  let proteinFadeStart = 0.34;
+  let proteinFadeEnd = 0.96;
+  let particleFadeStart = 0.12;
+  let particleFadeEnd = 0.74;
   let transitionStart = 0;
-  let transitionDuration = 1.9;
+  let transitionDuration = reducedMotion ? 0 : 5.2;
   let hidden = document.hidden;
   let lastTime = 0;
   let elapsed = 0;
@@ -139,7 +150,8 @@ export async function startMolecularMorph(canvas) {
     const blend = ease(progress);
     for (let i = 0; i < from.length; i += 3) {
       const particle = i / 3;
-      const burst = Math.sin(Math.PI * progress) * (0.18 + tone[particle] * 0.12);
+      const burst = Math.sin(Math.PI * progress) * (0.1 + tone[particle] * 0.07)
+        * uniforms.uMotion.value * uniforms.uBurst.value;
       from[i] = from[i] + (to[i] - from[i]) * blend + drift[i] * burst;
       from[i + 1] = from[i + 1] + (to[i + 1] - from[i + 1]) * blend + drift[i + 1] * burst;
       from[i + 2] = from[i + 2] + (to[i + 2] - from[i + 2]) * blend + drift[i + 2] * burst;
@@ -155,12 +167,17 @@ export async function startMolecularMorph(canvas) {
     geometry.attributes.position.needsUpdate = true;
     currentShape = name;
     transitionStart = elapsed;
-    transitionDuration = reducedMotion ? 0 : 1.9;
+    transitionDuration = reducedMotion ? 0 : 2.8;
     uniforms.uProgress.value = reducedMotion ? 1 : 0;
+    uniforms.uBurst.value = 1;
     proteinOpacityFrom = proteinOpacity;
     proteinOpacityTo = name === 'protein' ? 1 : 0;
     particleOpacityFrom = particleOpacity;
     particleOpacityTo = name === 'protein' ? 0 : 0.94;
+    proteinFadeStart = name === 'protein' ? 0.34 : 0;
+    proteinFadeEnd = name === 'protein' ? 0.96 : 0.72;
+    particleFadeStart = name === 'protein' ? 0.12 : 0.12;
+    particleFadeEnd = name === 'protein' ? 0.74 : 0.86;
     if (reducedMotion) {
       proteinOpacity = proteinOpacityTo;
       particleOpacity = particleOpacityTo;
@@ -226,8 +243,10 @@ export async function startMolecularMorph(canvas) {
     uniforms.uTime.value = elapsed;
     uniforms.uProgress.value = transitionDuration === 0 ? 1 : Math.min(1, (elapsed - transitionStart) / transitionDuration);
     const stageBlend = ease(uniforms.uProgress.value);
-    proteinOpacity = proteinOpacityFrom + (proteinOpacityTo - proteinOpacityFrom) * stageBlend;
-    particleOpacity = particleOpacityFrom + (particleOpacityTo - particleOpacityFrom) * stageBlend;
+    const proteinBlend = THREE.MathUtils.smoothstep(stageBlend, proteinFadeStart, proteinFadeEnd);
+    const particleBlend = THREE.MathUtils.smoothstep(stageBlend, particleFadeStart, particleFadeEnd);
+    proteinOpacity = proteinOpacityFrom + (proteinOpacityTo - proteinOpacityFrom) * proteinBlend;
+    particleOpacity = particleOpacityFrom + (particleOpacityTo - particleOpacityFrom) * particleBlend;
     setProteinOpacity(proteinOpacity);
     uniforms.uOpacity.value = particleOpacity;
     if (!reducedMotion) {

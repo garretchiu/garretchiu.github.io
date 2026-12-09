@@ -10,6 +10,7 @@ export const particleVertexShader = `
   uniform float uPixelRatio;
   uniform float uPointerActive;
   uniform float uMotion;
+  uniform float uBurst;
   uniform vec2 uPointer;
   varying float vTone;
   varying float vDepth;
@@ -18,7 +19,7 @@ export const particleVertexShader = `
     float t = smoothstep(0.0, 1.0, uProgress);
     vec3 p = mix(aFrom, aTo, t);
     vColor = mix(aFromColor, aToColor, t);
-    p += aDrift * sin(3.14159265 * t) * (0.18 + aTone * 0.12) * uMotion;
+    p += aDrift * sin(3.14159265 * t) * (0.1 + aTone * 0.07) * uMotion * uBurst;
     p += aDrift * sin(uTime * 0.55 + aTone * 17.0) * 0.012 * uMotion;
     vec4 viewPosition = modelViewMatrix * vec4(p, 1.0);
     vec4 clipPosition = projectionMatrix * viewPosition;
