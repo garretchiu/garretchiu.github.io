@@ -7,7 +7,7 @@ const structureMaterial = new THREE.MeshBasicMaterial({color: '#687075'});
 const yAxis = new THREE.Vector3(0, 1, 0);
 const edgeA = new THREE.Vector3();
 const edgeB = new THREE.Vector3();
-const chainColors = ['#d879d6', '#c36262', '#a8e198', '#1598c7', '#d27473', '#9e7bad', '#94a0c0', '#7acfb2', '#a5cf4f', '#81c177', '#bfae8d', '#e6abb1', '#d6d671', '#80b3a0'];
+const chainColors = ['#d36fca', '#c96a5f', '#99df88', '#9fb2df', '#d67a70', '#9a7db5', '#92a1c7', '#73cdb5', '#c8d84d', '#7ac56d', '#c5b48c', '#e4a8b0', '#d0d950', '#75b9a3'];
 
 function addAtom(group, position, radius = 0.09) {
   const mesh = new THREE.Mesh(atomGeometry, structureMaterial);
@@ -150,8 +150,9 @@ function makeProteinRibbon(residues, center, scale, width, arrow = false) {
   });
   const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
   const steps = (points.length - 1) * 3 + 1;
-  const position = new Float32Array(steps * 6);
+  const position = new Float32Array(steps * 12);
   const indices = [];
+  const thickness = 0.045;
   for (let i = 0; i < steps; i++) {
     const t = i / (steps - 1);
     const scaled = t * (points.length - 1);
@@ -163,16 +164,24 @@ function makeProteinRibbon(residues, center, scale, width, arrow = false) {
     const taper = arrow ? Math.max(0, Math.min(1, ((1 - t) * (steps - 1)) / 5)) : 1;
     const centerPoint = curve.getPoint(t);
     const halfWidth = width * taper;
-    const o = i * 6;
-    position[o] = centerPoint.x + side.x * halfWidth;
-    position[o + 1] = centerPoint.y + side.y * halfWidth;
-    position[o + 2] = centerPoint.z + side.z * halfWidth;
-    position[o + 3] = centerPoint.x - side.x * halfWidth;
-    position[o + 4] = centerPoint.y - side.y * halfWidth;
-    position[o + 5] = centerPoint.z - side.z * halfWidth;
+    const normal = tangent.clone().cross(side).normalize();
+    const o = i * 12;
+    const vertices = [
+      centerPoint.clone().addScaledVector(side, halfWidth).addScaledVector(normal, thickness / 2),
+      centerPoint.clone().addScaledVector(side, -halfWidth).addScaledVector(normal, thickness / 2),
+      centerPoint.clone().addScaledVector(side, halfWidth).addScaledVector(normal, -thickness / 2),
+      centerPoint.clone().addScaledVector(side, -halfWidth).addScaledVector(normal, -thickness / 2)
+    ];
+    vertices.forEach((vertex, j) => vertex.toArray(position, o + j * 3));
     if (i < steps - 1) {
-      const left = i * 2, right = left + 1, nextLeft = left + 2, nextRight = left + 3;
-      indices.push(left, right, nextLeft, right, nextRight, nextLeft);
+      const a = i * 4, b = a + 4;
+      indices.push(a, a + 1, b, a + 1, b + 1, b);
+      indices.push(a + 2, b + 2, a + 3, a + 3, b + 2, b + 3);
+      indices.push(a, b, a + 2, a + 2, b, b + 2);
+      indices.push(a + 1, a + 3, b + 1, a + 3, b + 3, b + 1);
+    } else {
+      const a = i * 4;
+      indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
     }
   }
   const geometry = new THREE.BufferGeometry();
@@ -191,14 +200,25 @@ function createProteinTarget(chains) {
   const group = new THREE.Group();
 
   chains.forEach((chain, chainIndex) => {
-    const material = new THREE.MeshBasicMaterial({color: chainColors[chainIndex % chainColors.length], side: THREE.DoubleSide});
+    const material = new THREE.MeshPhongMaterial({
+      color: chainColors[chainIndex % chainColors.length],
+      specular: '#555555',
+      shininess: 34,
+      side: THREE.DoubleSide,
+      transparent: false,
+      opacity: 1,
+      depthWrite: true
+    });
     let run = [];
     let runType = null;
     const flush = () => {
       if (run.length > 1) {
-        const geometry = runType === 'loop'
-          ? new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run.map(residue => new THREE.Vector3(...residue.atoms.CA).sub(center).multiplyScalar(scale)), false, 'centripetal'), (run.length - 1) * 5, 0.027, 5, false)
-          : makeProteinRibbon(run, center, scale, runType === 'sheet' ? 0.23 : 0.12, runType === 'sheet');
+        const curve = new THREE.CatmullRomCurve3(run.map(residue => new THREE.Vector3(...residue.atoms.CA).sub(center).multiplyScalar(scale)), false, 'centripetal');
+        const geometry = runType === 'helix'
+          ? new THREE.TubeGeometry(curve, (run.length - 1) * 8, 0.09, 10, false)
+          : runType === 'sheet'
+            ? makeProteinRibbon(run, center, scale, 0.15, true)
+            : new THREE.TubeGeometry(curve, (run.length - 1) * 6, 0.045, 8, false);
         group.add(new THREE.Mesh(geometry, material));
       }
       run = [];
@@ -365,8 +385,9 @@ function matchTargetToCurrent(target, current, toOrder) {
 }
 
 export function buildParticleTargets(chains, count) {
+  const proteinModel = createProteinTarget(chains);
   const shapeBuilders = {
-    protein: () => createProteinTarget(chains),
+    protein: () => proteinModel,
     nucleotides: () => createNucleotideTarget(),
     aminoAcids: () => createAminoAcidTarget(chains),
     dna: () => createDnaTarget()
@@ -375,10 +396,10 @@ export function buildParticleTargets(chains, count) {
   for (const [name, build] of Object.entries(shapeBuilders)) {
     const shape = build();
     targets[name] = sampleSurface(shape, count, MOLECULAR_PARTICLE_CONFIG.targetSeeds[name]);
-    disposeShape(shape);
+    if (name !== 'protein') disposeShape(shape);
   }
   const targetOrders = Object.fromEntries(Object.entries(targets).map(([name, target]) => [name, pointOrder(target.positions)]));
-  return {targets, targetOrders};
+  return {targets, targetOrders, proteinModel};
 }
 
 export {matchTargetToCurrent};

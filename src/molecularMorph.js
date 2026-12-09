@@ -22,15 +22,36 @@ export async function startMolecularMorph(canvas) {
   const count = innerWidth <= config.mobileBreakpoint
     ? config.mobileCount
     : (navigator.hardwareConcurrency <= 4 ? config.reducedDesktopCount : config.desktopCount);
-  const {targets, targetOrders} = buildParticleTargets(chains, count);
+  const {targets, targetOrders, proteinModel} = buildParticleTargets(chains, count);
 
   const scene = new THREE.Scene();
+  scene.add(new THREE.AmbientLight(0xffffff, 1.15));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.7);
+  keyLight.position.set(-3.5, 4.5, 6);
+  scene.add(keyLight);
+  const fillLight = new THREE.DirectionalLight(0xdde8ff, 0.45);
+  fillLight.position.set(4, -2, -3);
+  scene.add(fillLight);
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
   camera.position.set(0, 0, 8.4);
   const root = new THREE.Group();
   root.position.x = innerWidth <= 800 ? 0 : 1.35;
   root.scale.setScalar(innerWidth <= 800 ? 0.76 : 1);
   scene.add(root);
+  root.add(proteinModel);
+  const proteinMaterials = new Set();
+  proteinModel.traverse(object => { if (object.material) proteinMaterials.add(object.material); });
+  const setProteinOpacity = opacity => {
+    const transparent = opacity < 0.999;
+    for (const proteinMaterial of proteinMaterials) {
+      proteinMaterial.opacity = opacity;
+      if (proteinMaterial.transparent !== transparent) {
+        proteinMaterial.transparent = transparent;
+        proteinMaterial.depthWrite = !transparent;
+        proteinMaterial.needsUpdate = true;
+      }
+    }
+  };
   const from = targets.protein.positions.slice();
   const to = targets.protein.positions.slice();
   const fromColors = targets.protein.colors.slice();
@@ -68,7 +89,7 @@ export async function startMolecularMorph(canvas) {
     uPointerActive: {value: 0},
     uMotion: {value: reducedMotion ? 0 : 1},
     uPointer: {value: new THREE.Vector2(10, 10)},
-    uOpacity: {value: 0.94}
+    uOpacity: {value: 0}
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -97,6 +118,12 @@ export async function startMolecularMorph(canvas) {
   window.addEventListener('pointerout', onPointerOut);
 
   let currentShape = 'protein';
+  let proteinOpacity = 1;
+  let particleOpacity = 0;
+  let proteinOpacityFrom = 1;
+  let proteinOpacityTo = 1;
+  let particleOpacityFrom = 0;
+  let particleOpacityTo = 0;
   let transitionStart = 0;
   let transitionDuration = 1.9;
   let hidden = document.hidden;
@@ -130,6 +157,16 @@ export async function startMolecularMorph(canvas) {
     transitionStart = elapsed;
     transitionDuration = reducedMotion ? 0 : 1.9;
     uniforms.uProgress.value = reducedMotion ? 1 : 0;
+    proteinOpacityFrom = proteinOpacity;
+    proteinOpacityTo = name === 'protein' ? 1 : 0;
+    particleOpacityFrom = particleOpacity;
+    particleOpacityTo = name === 'protein' ? 0 : 0.94;
+    if (reducedMotion) {
+      proteinOpacity = proteinOpacityTo;
+      particleOpacity = particleOpacityTo;
+      setProteinOpacity(proteinOpacity);
+      uniforms.uOpacity.value = particleOpacity;
+    }
     const label = document.querySelector('#molecular-stage');
     if (label) label.textContent = config.stageLabels[name];
   }
@@ -188,6 +225,11 @@ export async function startMolecularMorph(canvas) {
     }
     uniforms.uTime.value = elapsed;
     uniforms.uProgress.value = transitionDuration === 0 ? 1 : Math.min(1, (elapsed - transitionStart) / transitionDuration);
+    const stageBlend = ease(uniforms.uProgress.value);
+    proteinOpacity = proteinOpacityFrom + (proteinOpacityTo - proteinOpacityFrom) * stageBlend;
+    particleOpacity = particleOpacityFrom + (particleOpacityTo - particleOpacityFrom) * stageBlend;
+    setProteinOpacity(proteinOpacity);
+    uniforms.uOpacity.value = particleOpacity;
     if (!reducedMotion) {
       const targetYaw = (pointerActive ? pointer.x * 0.52 : 0) + Math.sin(elapsed * 0.14) * 0.035;
       const targetPitch = (pointerActive ? -pointer.y * 0.38 : 0) + Math.sin(elapsed * 0.11) * 0.02;
