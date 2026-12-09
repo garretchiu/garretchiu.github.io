@@ -5,6 +5,7 @@ import {MOLECULAR_PARTICLE_CONFIG} from './molecularConfig.js';
 import {particleVertexShader, particleFragmentShader} from './particleShaders.js';
 
 const ease = value => value * value * (3 - 2 * value);
+const ENTRANCE_DURATION = 3.8;
 
 export async function startMolecularMorph(canvas) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -168,7 +169,7 @@ export async function startMolecularMorph(canvas) {
   let entranceDotsFrom = 0;
   let entrancePhase = 'in';
   let entranceStart = 0;
-  let entranceDuration = 1.9;
+  let entranceDuration = ENTRANCE_DURATION;
   let proteinOpacity = 1;
   let particleOpacity = 0;
   let proteinOpacityFrom = proteinOpacity;
@@ -292,7 +293,7 @@ export async function startMolecularMorph(canvas) {
           entranceFrom = 0;
           entranceDotsFrom = 0;
           entranceStart = elapsed;
-          entranceDuration = 1.9;
+          entranceDuration = ENTRANCE_DURATION;
         }
       } else {
         entranceOpacity = entranceFrom + (1 - entranceFrom) * eased;
