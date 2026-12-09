@@ -60,14 +60,14 @@ em { font-family: var(--serif); font-weight: 400; color: var(--accent); letter-s
 .content-section { padding-top: 112px; padding-bottom: 108px; }
 .section-label { border-top: 1px solid var(--line); padding-top: 14px; }
 .section-label span { color: var(--accent); margin-right: 4px; }
-.about-grid { display: grid; grid-template-columns: .8fr 1.2fr; gap: 11%; align-items: center; margin-top: 56px; }
+.about-grid { display: grid; grid-template-columns: 1fr; align-items: center; margin-top: 56px; }
 .portrait { height: 350px; max-width: 330px; position: relative; display: grid; place-items: center; border: 1px solid #e0e3e4; background: radial-gradient(ellipse at 50% 45%, #f1f3f3, #fafbfb 68%); overflow: hidden; }
 .portrait:before, .portrait:after { content: ''; position: absolute; border: 1px solid rgba(59,69,74,.12); border-radius: 50%; width: 250px; height: 250px; }
 .portrait:after { width: 190px; height: 190px; }
 .portrait-mark { font: 72px var(--serif); color: rgba(59,69,74,.42); }
 .portrait-caption { position: absolute; bottom: 17px; left: 18px; letter-spacing: .02em; }
 .about-copy h2, .section-heading h2, .skills-section > h2, .contact-inner h2 { font: 500 clamp(38px, 4.4vw, 58px)/1.12 var(--serif); letter-spacing: -.035em; margin: 0 0 23px; }
-.about-copy > p, .timeline-body p, .project-card > p { color: #58696d; font-size: 15px; max-width: 540px; }
+.about-copy > p, .timeline-body p, .project-card > p { color: #58696d; font-size: 15px; max-width: 760px; }
 .seeking { display: flex; align-items: center; gap: 13px; padding: 14px 16px; border: 1px solid var(--line); background: #f8f8f8; margin-top: 25px; max-width: 470px; }
 .seeking small, .seeking strong { display: block; }
 .seeking small { font-size: 10px; color: var(--accent); margin-bottom: 4px; }
