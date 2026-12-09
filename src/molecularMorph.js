@@ -38,6 +38,8 @@ export async function startMolecularMorph(canvas) {
   const root = new THREE.Group();
   root.position.x = innerWidth <= 800 ? 0 : 1.35;
   root.scale.setScalar(innerWidth <= 800 ? 0.76 : 1);
+  const topViewPitch = Math.PI / 2;
+  root.rotation.x = topViewPitch;
   scene.add(root);
   root.add(proteinModel);
   const proteinMaterials = new Set();
@@ -110,7 +112,7 @@ export async function startMolecularMorph(canvas) {
   let pointerActive = false;
   let dragging = false;
   let dragYaw = 0;
-  let dragPitch = 0;
+  let dragPitch = topViewPitch;
   let dragX = 0;
   let dragY = 0;
   const setPointer = event => {
