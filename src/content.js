@@ -13,6 +13,12 @@ export const content = {
     {title:'Heme-Dependent Regulation of Irr Degradation in Brucella abortus', detail:'Studied the in vitro degradation of the Iron Response Regulator (Irr) by the Lon protease in Brucella abortus. By examining how heme availability affects Irr degradation, this project aims to better understand the molecular mechanisms regulating bacterial iron homeostasis.'},
     {title:'Characterizing Gene Knockouts in Sinorhizobium meliloti', detail:'Grew and studied Sinorhizobium meliloti strains with targeted gene deletions to investigate the roles of specific genes in bacterial physiology. Used microscopy to observe and compare cellular morphology across knockout strains, with the goal of better understanding how specific genes influence bacterial structure and function.'}
   ],
+  featuredSkills: [
+    ['Protein purification', ['Ni-NTA', 'AKTA FPLC']],
+    ['Cell culture', ['Bacterial culture', 'Mammalian cell culture', 'Transformations', 'Gene deletion studies']],
+    ['Protein degradation', ['Gel-based assays', 'Fluorescence-based assays', 'SDS-PAGE']],
+    ['DNA work', ['PCR', 'DNA/RNA isolation', 'DNA methylation assay']]
+  ],
   projects:[{title:'Protein expression & purification',description:'A guided research project exploring recombinant protein expression, purification, and the relationship between protocol choices and yield.',techniques:['PCR','SDS-PAGE','Affinity chromatography']},{title:'Enzyme kinetics study',description:'Compared reaction rates across substrate concentrations and interpreted Michaelis–Menten behavior from replicate measurements.',techniques:['Spectrophotometry','Data analysis','Python']},{title:'A structural look at ClpP',description:'An independent exploration of the ClpP protease assembly, using molecular visualization to connect its architecture with ATP-dependent proteolysis.',techniques:['PDB','PyMOL','Structural biology'],link:'https://www.rcsb.org/structure/1TYF'}],
   skills:{lab:['PCR','Agarose gel electrophoresis','SDS-PAGE','Western blot','Pipetting','Cell culture','Spectrophotometry','Chromatography'],computational:['PyMOL','Python','R','BLAST','ImageJ','Microsoft Excel'],people:['Scientific writing','Team collaboration','Lab notebooking','Presentation','Peer mentoring']}
 };
