@@ -205,7 +205,7 @@ function createProteinTarget(chains) {
       specular: '#555555',
       shininess: 34,
       side: THREE.DoubleSide,
-      transparent: false,
+      transparent: true,
       opacity: 1,
       depthWrite: true
     });

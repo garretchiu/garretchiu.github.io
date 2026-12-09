@@ -42,15 +42,7 @@ export async function startMolecularMorph(canvas) {
   const proteinMaterials = new Set();
   proteinModel.traverse(object => { if (object.material) proteinMaterials.add(object.material); });
   const setProteinOpacity = opacity => {
-    const transparent = opacity < 0.999;
-    for (const proteinMaterial of proteinMaterials) {
-      proteinMaterial.opacity = opacity;
-      if (proteinMaterial.transparent !== transparent) {
-        proteinMaterial.transparent = transparent;
-        proteinMaterial.depthWrite = !transparent;
-        proteinMaterial.needsUpdate = true;
-      }
-    }
+    for (const proteinMaterial of proteinMaterials) proteinMaterial.opacity = opacity;
   };
   const from = targets.protein.positions.slice();
   const to = targets.protein.positions.slice();
@@ -131,10 +123,10 @@ export async function startMolecularMorph(canvas) {
   let proteinOpacityTo = 1;
   let particleOpacityFrom = particleOpacity;
   let particleOpacityTo = 0;
-  let proteinFadeStart = 0.34;
-  let proteinFadeEnd = 0.96;
-  let particleFadeStart = 0.12;
-  let particleFadeEnd = 0.74;
+  let proteinFadeStart = 0.08;
+  let proteinFadeEnd = 0.92;
+  let particleFadeStart = 0.26;
+  let particleFadeEnd = 1;
   let transitionStart = 0;
   let transitionDuration = reducedMotion ? 0 : 5.2;
   let hidden = document.hidden;
@@ -167,17 +159,17 @@ export async function startMolecularMorph(canvas) {
     geometry.attributes.position.needsUpdate = true;
     currentShape = name;
     transitionStart = elapsed;
-    transitionDuration = reducedMotion ? 0 : 2.8;
+    transitionDuration = reducedMotion ? 0 : 4.4;
     uniforms.uProgress.value = reducedMotion ? 1 : 0;
     uniforms.uBurst.value = 1;
     proteinOpacityFrom = proteinOpacity;
     proteinOpacityTo = name === 'protein' ? 1 : 0;
     particleOpacityFrom = particleOpacity;
     particleOpacityTo = name === 'protein' ? 0 : 0.94;
-    proteinFadeStart = name === 'protein' ? 0.34 : 0;
-    proteinFadeEnd = name === 'protein' ? 0.96 : 0.72;
-    particleFadeStart = name === 'protein' ? 0.12 : 0.12;
-    particleFadeEnd = name === 'protein' ? 0.74 : 0.86;
+    proteinFadeStart = name === 'protein' ? 0.08 : 0.42;
+    proteinFadeEnd = name === 'protein' ? 0.86 : 1;
+    particleFadeStart = name === 'protein' ? 0.1 : 0.48;
+    particleFadeEnd = name === 'protein' ? 0.78 : 1;
     if (reducedMotion) {
       proteinOpacity = proteinOpacityTo;
       particleOpacity = particleOpacityTo;
