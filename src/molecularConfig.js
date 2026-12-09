@@ -13,7 +13,7 @@ export const MOLECULAR_PARTICLE_CONFIG = {
     ['#contact', 'dna']
   ],
   stageLabels: {
-    protein: 'ClpP PROTEIN · 1TYF',
+    protein: 'ClpP PROTEIN',
     nucleotides: 'NUCLEOTIDES',
     aminoAcids: 'AMINO ACID CHAIN',
     dna: 'DNA DOUBLE HELIX'
