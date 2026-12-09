@@ -162,6 +162,13 @@ export async function startMolecularMorph(canvas) {
   window.addEventListener('pointerout', onPointerOut);
 
   let currentShape = 'protein';
+  let entranceOpacity = 0;
+  let entranceFrom = 0;
+  let entranceDotsOpacity = 0;
+  let entranceDotsFrom = 0;
+  let entrancePhase = 'in';
+  let entranceStart = 0;
+  let entranceDuration = 1.9;
   let proteinOpacity = 1;
   let particleOpacity = 0;
   let proteinOpacityFrom = proteinOpacity;
@@ -180,6 +187,17 @@ export async function startMolecularMorph(canvas) {
   let frameTime = 0;
   let frameCount = 0;
   let qualityCount = count;
+
+  const replayProteinEntrance = event => {
+    if (currentShape !== 'protein' || !isOverMolecule(event)) return;
+    if (event.target.closest?.('a, button, input, textarea, select, summary, [contenteditable="true"]')) return;
+    entranceFrom = entranceOpacity;
+    entranceDotsFrom = entranceDotsOpacity;
+    entrancePhase = 'out';
+    entranceStart = elapsed;
+    entranceDuration = 0.42;
+  };
+  window.addEventListener('dblclick', replayProteinEntrance);
 
   function morphTo(name) {
     if (!targets[name] || name === currentShape) return;
@@ -263,6 +281,31 @@ export async function startMolecularMorph(canvas) {
     const dt = Math.min(0.05, (now - lastTime) / 1000 || 0);
     lastTime = now;
     elapsed += dt;
+    if (entrancePhase === 'in' || entrancePhase === 'out') {
+      const progress = Math.min(1, (elapsed - entranceStart) / entranceDuration);
+      const eased = ease(progress);
+      if (entrancePhase === 'out') {
+        entranceOpacity = entranceFrom * (1 - eased);
+        entranceDotsOpacity = entranceDotsFrom * (1 - eased);
+        if (progress >= 1) {
+          entrancePhase = 'in';
+          entranceFrom = 0;
+          entranceDotsFrom = 0;
+          entranceStart = elapsed;
+          entranceDuration = 1.9;
+        }
+      } else {
+        entranceOpacity = entranceFrom + (1 - entranceFrom) * eased;
+        const dotsIn = ease(Math.min(1, progress / 0.55));
+        const dotsOut = 1 - ease(Math.max(0, Math.min(1, (progress - 0.68) / 0.32)));
+        entranceDotsOpacity = 0.94 * dotsIn * dotsOut;
+        if (progress >= 1) {
+          entranceOpacity = 1;
+          entranceDotsOpacity = 0;
+          entrancePhase = 'done';
+        }
+      }
+    }
     frameTime += dt;
     frameCount++;
     if (frameTime > 2) {
@@ -284,8 +327,8 @@ export async function startMolecularMorph(canvas) {
     const particleBlend = THREE.MathUtils.smoothstep(stageBlend, particleFadeStart, particleFadeEnd);
     proteinOpacity = proteinOpacityFrom + (proteinOpacityTo - proteinOpacityFrom) * proteinBlend;
     particleOpacity = particleOpacityFrom + (particleOpacityTo - particleOpacityFrom) * particleBlend;
-    setProteinOpacity(proteinOpacity);
-    uniforms.uOpacity.value = particleOpacity;
+    setProteinOpacity(proteinOpacity * entranceOpacity);
+    uniforms.uOpacity.value = particleOpacity + (currentShape === 'protein' ? entranceDotsOpacity : 0);
     if (!reducedMotion) {
       const targetYaw = dragging ? dragYaw : dragYaw + (pointerActive ? pointer.x * 0.22 : 0) + Math.sin(elapsed * 0.14) * 0.035;
       const targetPitch = dragging ? dragPitch : dragPitch + (pointerActive ? -pointer.y * 0.14 : 0) + Math.sin(elapsed * 0.11) * 0.02;
@@ -305,6 +348,7 @@ export async function startMolecularMorph(canvas) {
     window.removeEventListener('pointercancel', endDrag);
     window.removeEventListener('blur', clearPointer);
     window.removeEventListener('pointerout', onPointerOut);
+    window.removeEventListener('dblclick', replayProteinEntrance);
     window.removeEventListener('resize', resize);
     document.removeEventListener('visibilitychange', onVisibilityChange);
     geometry.dispose();
