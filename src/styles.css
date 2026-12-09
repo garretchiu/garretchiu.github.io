@@ -85,6 +85,11 @@ em { font-family: var(--serif); font-weight: 400; color: var(--accent); letter-s
 .timeline-body h3, .skill-group h3 { font: 600 18px/1.3 var(--serif); margin: 0 0 4px; }
 .timeline-place { font-size: 13px; color: var(--accent); margin-bottom: 9px; }
 .timeline-body p { font-size: 14px; margin: 0; }
+.research-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.research-card { padding: 22px; border: 1px solid var(--line); background: rgba(255,255,255,.94); }
+.research-number { color: var(--accent); font: 600 11px/1.5 var(--sans); letter-spacing: .08em; }
+.research-card h3 { font: 600 21px/1.3 var(--serif); margin: 24px 0 12px; }
+.research-card p { color: #111; font-size: 15px; line-height: 1.7; margin: 0; }
 .project-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .project-card { min-height: 290px; padding: 22px; background: #fff; border: 1px solid var(--line); transition: border-color .2s, background-color .2s; display: flex; flex-direction: column; }
 .project-card:hover { border-color: #aeb8bb; background: #fcfcfc; }
@@ -122,6 +127,7 @@ footer i { color: var(--accent); font-style: normal; padding-left: 5px; }
   .about-grid { gap: 7%; }
   .portrait { height: 300px; }
   .project-grid { grid-template-columns: 1fr 1fr; }
+  .research-grid { grid-template-columns: 1fr 1fr; }
   .section-heading { display: block; }
   .section-heading p { margin-top: 10px; }
   .skill-groups { grid-template-columns: 1fr 1fr; }
@@ -152,6 +158,7 @@ footer i { color: var(--accent); font-style: normal; padding-left: 5px; }
   .timeline-body p { font-size: 13px; }
   .timeline-place { font-size: 12px; }
   .project-grid { grid-template-columns: 1fr; }
+  .research-grid { grid-template-columns: 1fr; }
   .project-card { min-height: 255px; }
   .skill-groups { grid-template-columns: 1fr; }
   .contact-section { padding-top: 70px; }
