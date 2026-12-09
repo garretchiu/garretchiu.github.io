@@ -1,77 +1,261 @@
 import * as THREE from 'three';
 import {parsePDB} from './pdbParser.js';
-// Physics tuning: cursor influence range in scene units.
-export const REPULSION_RADIUS = 0.48;
-// Peak outward force when an atom lies on the cursor ray.
-export const REPULSION_STRENGTH = 8;
-// Spring pull that returns displaced atoms to their molecular positions.
-export const SPRING_STIFFNESS = 18;
-// Velocity loss per second; lower values produce longer, softer bounces.
-export const DAMPING = 5.5;
-// Amplitude of subtle organic motion, in scene units.
-export const IDLE_JITTER = 0.012;
-// Strength of cursor-driven tilt, in radians.
-export const PARALLAX_AMOUNT = 0.055;
-// The file already contains all 14 chains; its only BIOMT is identity.
-export const USE_BIOMT = true;
+
+// Jmol-like chain colors sampled by eye from the 1TYF reference GIF.
+const CHAIN_COLORS = [
+  '#d579cf', '#dc796d', '#82ae36', '#34b6c9', '#d85950', '#8d5597', '#56b3d2',
+  '#55c2bf', '#add65a', '#82be72', '#c49a66', '#e88dac', '#e6d74e', '#a888bd'
+];
+const HELIX_WIDTH = 0.12;
+const SHEET_WIDTH = 0.24;
+const LOOP_RADIUS = 0.026;
+
+const point = xyz => new THREE.Vector3(xyz[0], xyz[1], xyz[2]);
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+function splitRuns(residues) {
+  const runs = [];
+  let current = [];
+  for (const residue of residues) {
+    if (!residue.atoms.CA) {
+      if (current.length > 1) runs.push(current);
+      current = [];
+      continue;
+    }
+    const previous = current[current.length - 1];
+    if (previous && point(previous.atoms.CA).distanceTo(point(residue.atoms.CA)) > 4.5) {
+      if (current.length > 1) runs.push(current);
+      current = [];
+    }
+    current.push(residue);
+  }
+  if (current.length > 1) runs.push(current);
+  return runs;
+}
+
+function makeRibbonGeometry(residues, scale, center, width, arrow) {
+  const ca = residues.map(residue => point(residue.atoms.CA).sub(center).multiplyScalar(scale));
+  const controls = [];
+  ca.forEach((position, i) => {
+    const tangent = ca[Math.min(i + 1, ca.length - 1)].clone().sub(ca[Math.max(i - 1, 0)]).normalize();
+    const residue = residues[i];
+    let direction = null;
+    if (residue.atoms.N && residue.atoms.C) {
+      const n = point(residue.atoms.N).sub(point(residue.atoms.CA));
+      const c = point(residue.atoms.C).sub(point(residue.atoms.CA));
+      direction = n.cross(c).cross(tangent).normalize();
+    }
+    if (!direction || direction.lengthSq() < 0.01) {
+      const fallback = Math.abs(tangent.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+      direction = tangent.clone().cross(fallback).cross(tangent).normalize();
+    }
+    if (controls.length && direction.dot(controls[controls.length - 1].width) < 0) direction.negate();
+    controls.push({position, width: direction});
+  });
+
+  const divisionsPerResidue = 3;
+  const steps = (ca.length - 1) * divisionsPerResidue + 1;
+  const curve = new THREE.CatmullRomCurve3(ca, false, 'centripetal');
+  const positionArray = new Float32Array(steps * 6);
+  const indices = [];
+  for (let i = 0; i < steps; i++) {
+    const t = i / (steps - 1);
+    const scaled = t * (controls.length - 1);
+    const controlIndex = Math.min(controls.length - 2, Math.floor(scaled));
+    const fraction = scaled - controlIndex;
+    const centerPoint = curve.getPoint(t);
+    const tangent = curve.getTangent(t).normalize();
+    const axis = controls[controlIndex].width.clone().lerp(controls[controlIndex + 1].width, fraction);
+    axis.addScaledVector(tangent, -axis.dot(tangent)).normalize();
+    const arrowScale = arrow ? clamp((1 - t) * (steps - 1) / 5, 0, 1) : 1;
+    const halfWidth = width * arrowScale;
+    const offset = i * 6;
+    positionArray[offset] = centerPoint.x + axis.x * halfWidth;
+    positionArray[offset + 1] = centerPoint.y + axis.y * halfWidth;
+    positionArray[offset + 2] = centerPoint.z + axis.z * halfWidth;
+    positionArray[offset + 3] = centerPoint.x - axis.x * halfWidth;
+    positionArray[offset + 4] = centerPoint.y - axis.y * halfWidth;
+    positionArray[offset + 5] = centerPoint.z - axis.z * halfWidth;
+    if (i < steps - 1) {
+      const left = i * 2, right = left + 1, nextLeft = left + 2, nextRight = left + 3;
+      indices.push(left, right, nextLeft, right, nextRight, nextLeft);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positionArray, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function makeLoopGeometry(residues, scale, center) {
+  const points = residues.map(residue => point(residue.atoms.CA).sub(center).multiplyScalar(scale));
+  const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+  return new THREE.TubeGeometry(curve, Math.max(10, (points.length - 1) * 5), LOOP_RADIUS, 5, false);
+}
+
+function mergeSegmentGeometries(geometries) {
+  const positions = [];
+  const indices = [];
+  let vertexOffset = 0;
+  for (const geometry of geometries) {
+    const position = geometry.attributes.position.array;
+    for (const value of position) positions.push(value);
+    const index = geometry.getIndex();
+    if (index) {
+      for (const value of index.array) indices.push(value + vertexOffset);
+    } else {
+      for (let i = 0; i < position.length / 3; i++) indices.push(i + vertexOffset);
+    }
+    vertexOffset += position.length / 3;
+    geometry.dispose();
+  }
+  const combined = new THREE.BufferGeometry();
+  combined.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  combined.setIndex(indices);
+  combined.computeVertexNormals();
+  return combined;
+}
+
+function createProtein(chains, root, scale, center) {
+  const meshes = [];
+  chains.forEach((chain, chainIndex) => {
+    const geometries = [];
+    for (const run of splitRuns(chain.residues)) {
+      let start = 0;
+      while (start < run.length) {
+        const type = run[start].secondary;
+        let end = start + 1;
+        while (end < run.length && run[end].secondary === type) end++;
+        const segment = run.slice(start, end);
+        if (segment.length > 1) {
+          const geometry = type === 'loop'
+            ? makeLoopGeometry(segment, scale, center)
+            : makeRibbonGeometry(segment, scale, center, type === 'sheet' ? SHEET_WIDTH : HELIX_WIDTH, type === 'sheet');
+          geometries.push(geometry);
+        }
+        start = end;
+      }
+    }
+    if (!geometries.length) return;
+    const material = new THREE.MeshPhongMaterial({
+      color: new THREE.Color(CHAIN_COLORS[chainIndex % CHAIN_COLORS.length]),
+      specular: new THREE.Color('#777777'),
+      shininess: 38,
+      side: THREE.DoubleSide,
+      emissive: new THREE.Color('#000000')
+    });
+    const mesh = new THREE.Mesh(mergeSegmentGeometries(geometries), material);
+    mesh.userData.chain = chain.id;
+    root.add(mesh);
+    meshes.push(mesh);
+  });
+  return meshes;
+}
 
 export async function startProtein(canvas) {
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'}); } catch { return; }
-  const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(36,1,.1,100);
-  camera.position.z=9;
-  const root=new THREE.Group(); root.rotation.z=.34; scene.add(root);
-  scene.add(new THREE.AmbientLight(0xffffff,2));
-  const light=new THREE.PointLight(0x82e7dc,48); light.position.set(-3,4,6); scene.add(light);
-  let atoms=[];
-  try { atoms=parsePDB(await (await fetch(`${import.meta.env.BASE_URL}1tyf.pdb`)).text()); } catch { return; }
-  if(!atoms.length)return;
-  const chains=[...new Set(atoms.map(a=>a.chain))], grouped=new Map(chains.map(c=>[c,[]])); atoms.forEach(a=>grouped.get(a.chain).push(a));
-  let links=[]; for(const arr of grouped.values()) for(let i=1;i<arr.length;i++) if(Math.hypot(arr[i].x-arr[i-1].x,arr[i].y-arr[i-1].y,arr[i].z-arr[i-1].z)<=4.5) links.push([atoms.indexOf(arr[i-1]),atoms.indexOf(arr[i])]);
-  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity]; atoms.forEach(a=>[a.x,a.y,a.z].forEach((v,k)=>{min[k]=Math.min(min[k],v);max[k]=Math.max(max[k],v)}));
-  const center=min.map((v,k)=>(v+max[k])/2), scale=4.4/Math.max(...max.map((v,k)=>v-min[k]));
-  const rest=new Float32Array(atoms.length*3), pos=new Float32Array(atoms.length*3), vel=new Float32Array(atoms.length*3), colors=new Float32Array(atoms.length*3), color=new THREE.Color();
-  const chainIndex=new Map(chains.map((c,i)=>[c,i])), seen=new Map(chains.map(c=>[c,0])); atoms.forEach((a,i)=>{const o=i*3;rest[o]=(a.x-center[0])*scale;rest[o+1]=(a.y-center[1])*scale;rest[o+2]=(a.z-center[2])*scale;pos.set(rest.subarray(o,o+3),o); const ci=chainIndex.get(a.chain), n=seen.get(a.chain), t=n/Math.max(1,grouped.get(a.chain).length-1);seen.set(a.chain,n+1); color.setHSL(.49+ci/14*.24+t*.035,.66,.55); colors.set(color.toArray(),o);});
-  console.info(`1TYF alpha-carbon atoms: ${atoms.length}`);
-  // Turn each C-alpha trace into a broad, colored ribbon instead of a cloud of beads.
-  const ribbons=[];
-  for(const chain of chains){
-    const chainAtoms=grouped.get(chain), indices=chainAtoms.map(a=>atoms.indexOf(a));
-    const positions=new Float32Array(indices.length*6), ribbonColors=new Float32Array(indices.length*6), ribbonIndices=[];
-    for(let i=0;i<indices.length;i++){
-      const atomColor=colors.subarray(indices[i]*3,indices[i]*3+3);
-      ribbonColors.set(atomColor,i*6); ribbonColors.set(atomColor,i*6+3);
-      if(i<indices.length-1){const a=i*2,b=a+1,c=a+2,d=a+3;ribbonIndices.push(a,c,b,b,c,d);}
-    }
-    const ribbonGeo=new THREE.BufferGeometry();
-    ribbonGeo.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));
-    ribbonGeo.setAttribute('color',new THREE.BufferAttribute(ribbonColors,3));
-    ribbonGeo.setIndex(ribbonIndices); ribbonGeo.computeVertexNormals();
-    const ribbon=new THREE.Mesh(ribbonGeo,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.38,metalness:.06,emissive:0x173d42,emissiveIntensity:.65}));
-    root.add(ribbon); ribbons.push({indices,geometry:ribbonGeo});
+  try {
+    renderer = new THREE.WebGLRenderer({canvas, alpha: true, antialias: true, powerPreference: 'low-power'});
+  } catch {
+    return;
   }
-  let pointer=new THREE.Vector2(9,9), active=false, target=new THREE.Vector2(), elapsed=0, last=0,acc=0, hidden=false;
-  const onMove=e=>{pointer.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);active=true}; window.addEventListener('pointermove',onMove,{passive:true});
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.position.x=innerWidth>720?.55:0;camera.updateProjectionMatrix()} resize();window.addEventListener('resize',resize);
-  document.addEventListener('visibilitychange',()=>{hidden=document.hidden;last=0});
-  const raycaster=new THREE.Raycaster();
-  function frame(now){requestAnimationFrame(frame);if(hidden)return;const dt=Math.min(.04,(now-last)/1000||0);last=now; elapsed+=dt;
-    if(!reduced){acc+=dt;const step=1/120;while(acc>=step){raycaster.setFromCamera(pointer,camera);const origin=raycaster.ray.origin,direction=raycaster.ray.direction;for(let i=0;i<atoms.length;i++){const o=i*3,rx=pos[o]-origin.x,ry=pos[o+1]-origin.y,rz=pos[o+2]-origin.z,along=Math.max(0,rx*direction.x+ry*direction.y+rz*direction.z),dx=rx-along*direction.x,dy=ry-along*direction.y,dz=rz-along*direction.z,d=Math.hypot(dx,dy,dz);let fx=(rest[o]-pos[o])*SPRING_STIFFNESS,fy=(rest[o+1]-pos[o+1])*SPRING_STIFFNESS,fz=(rest[o+2]-pos[o+2])*SPRING_STIFFNESS;if(active&&d<REPULSION_RADIUS){const f=REPULSION_STRENGTH*Math.pow(1-d/REPULSION_RADIUS,2)/(d||1);fx+=dx*f;fy+=dy*f;fz+=dz*f;}vel[o]=(vel[o]+fx*step)*Math.exp(-DAMPING*step);vel[o+1]=(vel[o+1]+fy*step)*Math.exp(-DAMPING*step);vel[o+2]=(vel[o+2]+fz*step)*Math.exp(-DAMPING*step);pos[o]+=vel[o]*step;pos[o+1]+=vel[o+1]*step;pos[o+2]+=vel[o+2]*step;}acc-=step;}}
-    root.rotation.y=reduced?0:Math.sin(elapsed*.18)*.15+pointer.x*PARALLAX_AMOUNT;root.rotation.x=reduced?0:.34+pointer.y*PARALLAX_AMOUNT;root.rotation.z=reduced?.34:.34+elapsed*.035;
-    for(const ribbon of ribbons){
-      const points=ribbon.indices, attr=ribbon.geometry.attributes.position, width=.095;
-      for(let i=0;i<points.length;i++){
-        const idx=points[i]*3, prev=points[Math.max(0,i-1)]*3, next=points[Math.min(points.length-1,i+1)]*3;
-        const tx=pos[next]-pos[prev],ty=pos[next+1]-pos[prev+1],tz=pos[next+2]-pos[prev+2],len=Math.hypot(tx,ty,tz)||1;
-        let nx=-ty/len,ny=tx/len,nz=0,nlen=Math.hypot(nx,ny,nz);
-        if(nlen<.001){nx=1;ny=0;nz=0;nlen=1;} nx/=nlen;ny/=nlen;nz/=nlen;
-        const o=i*6, jit=reduced?0:Math.sin(elapsed*1.2+i*.19)*IDLE_JITTER;
-        attr.array[o]=pos[idx]+nx*width+jit; attr.array[o+1]=pos[idx+1]+ny*width; attr.array[o+2]=pos[idx+2]+nz*width;
-        attr.array[o+3]=pos[idx]-nx*width+jit; attr.array[o+4]=pos[idx+1]-ny*width; attr.array[o+5]=pos[idx+2]-nz*width;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+  camera.position.set(0, 0, 8.4);
+  const root = new THREE.Group();
+  const baseRotation = new THREE.Euler(-0.18, 0.18, 0.32);
+  root.rotation.copy(baseRotation);
+  root.position.x = 1.05;
+  scene.add(root);
+  scene.add(new THREE.AmbientLight(0xffffff, 1.6));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
+  keyLight.position.set(-3, 5, 7);
+  scene.add(keyLight);
+  const fillLight = new THREE.DirectionalLight(0xffffff, 0.75);
+  fillLight.position.set(4, -3, -2);
+  scene.add(fillLight);
+
+  let chains;
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}1tyf.pdb`);
+    if (!response.ok) return;
+    chains = parsePDB(await response.text());
+  } catch {
+    return;
+  }
+  const residues = chains.flatMap(chain => chain.residues).filter(residue => residue.atoms.CA);
+  if (!residues.length) return;
+
+  const bounds = new THREE.Box3();
+  for (const residue of residues) bounds.expandByPoint(point(residue.atoms.CA));
+  const center = bounds.getCenter(new THREE.Vector3());
+  const scale = 4.2 / Math.max(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y, bounds.max.z - bounds.min.z);
+  const meshes = createProtein(chains, root, scale, center);
+
+  const pointer = new THREE.Vector2(0, 0);
+  const raycaster = new THREE.Raycaster();
+  let inside = false;
+  let hoveredChain = null;
+  let hidden = document.hidden;
+  let elapsed = 0;
+  let lastTime = 0;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hero = canvas.closest('.hero');
+
+  const onPointerMove = event => {
+    const rect = hero.getBoundingClientRect();
+    inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+    if (!inside) return;
+    const canvasRect = canvas.getBoundingClientRect();
+    pointer.set((event.clientX - canvasRect.left) / canvasRect.width * 2 - 1, 1 - (event.clientY - canvasRect.top) / canvasRect.height * 2);
+  };
+  const onPointerLeave = () => { inside = false; hoveredChain = null; };
+  const onVisibilityChange = () => { hidden = document.hidden; lastTime = 0; };
+  window.addEventListener('pointermove', onPointerMove, {passive: true});
+  hero.addEventListener('pointerleave', onPointerLeave);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+
+  function resize() {
+    const width = innerWidth;
+    const height = hero.clientHeight || innerHeight;
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (hidden) return;
+    const dt = Math.min(0.04, (now - lastTime) / 1000 || 0);
+    lastTime = now;
+    elapsed += dt;
+
+    const targetY = baseRotation.y + (inside && !reducedMotion ? pointer.x * 0.16 : 0);
+    const targetX = baseRotation.x + (inside && !reducedMotion ? -pointer.y * 0.12 : 0);
+    root.rotation.y += (targetY + (reducedMotion ? 0 : Math.sin(elapsed * 0.12) * 0.025) - root.rotation.y) * 0.035;
+    root.rotation.x += (targetX - root.rotation.x) * 0.035;
+
+    raycaster.setFromCamera(pointer, camera);
+    const hit = inside ? raycaster.intersectObjects(meshes, false)[0] : null;
+    const nextChain = hit ? hit.object.userData.chain : null;
+    if (nextChain !== hoveredChain) {
+      hoveredChain = nextChain;
+      for (const mesh of meshes) {
+        const active = hoveredChain && mesh.userData.chain === hoveredChain;
+        mesh.material.emissive.set(active ? '#383838' : '#000000');
+        mesh.material.emissiveIntensity = active ? 0.42 : 0;
       }
-      attr.needsUpdate=true; ribbon.geometry.computeVertexNormals();
+      canvas.style.cursor = hoveredChain ? 'pointer' : '';
     }
-    renderer.render(scene,camera);
-  } requestAnimationFrame(frame);
+
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(frame);
 }
