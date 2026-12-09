@@ -1,5 +1,5 @@
 export const content = {
-  name: '[NAME]', initials: 'N', role: 'Biochemistry student · aspiring research scientist',
+  name: 'Garret Chiu', initials: 'G', role: 'Biochemistry student · aspiring research scientist',
   tagline: 'Curious about the molecular machinery of life.', interests: '[INTERESTS] — protein engineering, molecular biology, and therapeutic discovery.',
   seeking: 'Summer 2027 internships in molecular biology & drug discovery',
   about: 'I’m a biochemistry student drawn to questions that sit at the intersection of molecular structure and human health. I enjoy careful bench work, thoughtful collaboration, and turning experimental results into the next good question.',
