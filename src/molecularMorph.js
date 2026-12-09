@@ -117,16 +117,67 @@ export async function startMolecularMorph(canvas) {
 
   const pointer = new THREE.Vector2(10, 10);
   let pointerActive = false;
+  let dragging = false;
+  let dragYaw = 0;
+  let dragPitch = 0;
+  let dragX = 0;
+  let dragY = 0;
   const setPointer = event => {
     pointer.set(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2);
     uniforms.uPointer.value.copy(pointer);
     uniforms.uPointerActive.value = reducedMotion ? 0 : 1;
     pointerActive = !reducedMotion;
+    if (dragging) {
+      dragYaw += (event.clientX - dragX) * 0.012;
+      dragPitch = THREE.MathUtils.clamp(dragPitch + (event.clientY - dragY) * 0.009, -Math.PI * 0.48, Math.PI * 0.48);
+      dragX = event.clientX;
+      dragY = event.clientY;
+    }
   };
-  const clearPointer = () => { uniforms.uPointerActive.value = 0; pointerActive = false; };
+  const isOverMolecule = event => {
+    root.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true);
+    const center = new THREE.Vector3().setFromMatrixPosition(root.matrixWorld).project(camera);
+    const radius = 2.35 * root.scale.x;
+    const radiusY = radius / (camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    const radiusX = radiusY / camera.aspect;
+    const x = event.clientX / innerWidth * 2 - 1;
+    const y = 1 - event.clientY / innerHeight * 2;
+    return Math.abs(x - center.x) <= radiusX && Math.abs(y - center.y) <= radiusY;
+  };
+  const beginDrag = event => {
+    if (reducedMotion || event.button !== 0 || event.pointerType !== 'mouse' || !isOverMolecule(event)) return;
+    if (event.target.closest?.('a, button, input, textarea, select, summary, [contenteditable="true"], .nav, .hero-copy, .about-copy, .timeline-item, .project-card, .skill-group, .contact-inner, h1, h2, h3, p, .section-label, .section-heading, .scroll-cue')) return;
+    dragging = true;
+    dragYaw = root.rotation.y;
+    dragPitch = root.rotation.x;
+    dragX = event.clientX;
+    dragY = event.clientY;
+    document.documentElement.classList.add('molecule-dragging');
+    event.preventDefault();
+  };
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    const idleYaw = Math.sin(elapsed * 0.14) * 0.035;
+    const idlePitch = Math.sin(elapsed * 0.11) * 0.02;
+    const hoverYaw = pointerActive ? pointer.x * 0.22 : 0;
+    const hoverPitch = pointerActive ? -pointer.y * 0.14 : 0;
+    dragYaw = root.rotation.y - idleYaw - hoverYaw;
+    dragPitch = root.rotation.x - idlePitch - hoverPitch;
+    document.documentElement.classList.remove('molecule-dragging');
+  };
+  const clearPointer = () => {
+    endDrag();
+    uniforms.uPointerActive.value = 0;
+    pointerActive = false;
+  };
   const onPointerOut = event => { if (!event.relatedTarget) clearPointer(); };
   const onVisibilityChange = () => { hidden = document.hidden; lastTime = 0; };
   window.addEventListener('pointermove', setPointer, {passive: true});
+  window.addEventListener('pointerdown', beginDrag, {passive: false});
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
   window.addEventListener('blur', clearPointer);
   window.addEventListener('pointerout', onPointerOut);
 
@@ -243,8 +294,8 @@ export async function startMolecularMorph(canvas) {
     particles.visible = particleOpacity > 0.001;
     proteinDots.visible = proteinOpacity > 0.001;
     if (!reducedMotion) {
-      const targetYaw = (pointerActive ? pointer.x * 0.52 : 0) + Math.sin(elapsed * 0.14) * 0.035;
-      const targetPitch = (pointerActive ? -pointer.y * 0.38 : 0) + Math.sin(elapsed * 0.11) * 0.02;
+      const targetYaw = dragging ? dragYaw : dragYaw + (pointerActive ? pointer.x * 0.22 : 0) + Math.sin(elapsed * 0.14) * 0.035;
+      const targetPitch = dragging ? dragPitch : dragPitch + (pointerActive ? -pointer.y * 0.14 : 0) + Math.sin(elapsed * 0.11) * 0.02;
       root.rotation.y += (targetYaw - root.rotation.y) * Math.min(1, dt * 5.5);
       root.rotation.x += (targetPitch - root.rotation.x) * Math.min(1, dt * 5.5);
     }
@@ -256,6 +307,9 @@ export async function startMolecularMorph(canvas) {
     cancelAnimationFrame(animationFrame);
     sectionObserver.disconnect();
     window.removeEventListener('pointermove', setPointer);
+    window.removeEventListener('pointerdown', beginDrag);
+    window.removeEventListener('pointerup', endDrag);
+    window.removeEventListener('pointercancel', endDrag);
     window.removeEventListener('blur', clearPointer);
     window.removeEventListener('pointerout', onPointerOut);
     window.removeEventListener('resize', resize);
