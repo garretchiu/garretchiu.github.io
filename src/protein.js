@@ -166,8 +166,9 @@ export async function startProtein(canvas) {
   camera.position.set(0, 0, 8.4);
   const root = new THREE.Group();
   const baseRotation = new THREE.Euler(-0.18, 0.18, 0.32);
+  const basePosition = new THREE.Vector3(1.05, 0, 0);
   root.rotation.copy(baseRotation);
-  root.position.x = 1.05;
+  root.position.copy(basePosition);
   scene.add(root);
   scene.add(new THREE.AmbientLight(0xffffff, 1.6));
   const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
@@ -237,10 +238,14 @@ export async function startProtein(canvas) {
     lastTime = now;
     elapsed += dt;
 
-    const targetY = baseRotation.y + (inside && !reducedMotion ? pointer.x * 0.16 : 0);
-    const targetX = baseRotation.x + (inside && !reducedMotion ? -pointer.y * 0.12 : 0);
-    root.rotation.y += (targetY + (reducedMotion ? 0 : Math.sin(elapsed * 0.12) * 0.025) - root.rotation.y) * 0.035;
-    root.rotation.x += (targetX - root.rotation.x) * 0.035;
+    const targetY = baseRotation.y + (inside && !reducedMotion ? pointer.x * 0.44 : 0);
+    const targetX = baseRotation.x + (inside && !reducedMotion ? -pointer.y * 0.3 : 0);
+    root.rotation.y += (targetY + (reducedMotion ? 0 : Math.sin(elapsed * 0.12) * 0.035) - root.rotation.y) * 0.075;
+    root.rotation.x += (targetX - root.rotation.x) * 0.075;
+    const targetPositionX = basePosition.x + (inside && !reducedMotion ? pointer.x * 0.26 : 0);
+    const targetPositionY = inside && !reducedMotion ? -pointer.y * 0.16 : basePosition.y;
+    root.position.x += (targetPositionX - root.position.x) * 0.075;
+    root.position.y += (targetPositionY - root.position.y) * 0.075;
 
     raycaster.setFromCamera(pointer, camera);
     const hit = inside ? raycaster.intersectObjects(meshes, false)[0] : null;
