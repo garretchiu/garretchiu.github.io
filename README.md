@@ -1,6 +1,14 @@
 # ClpP biochemistry portfolio
 
-Vite + vanilla JavaScript portfolio with an interactive Three.js cartoon model of ClpP in the hero background. The model is constructed from the locally bundled 1TYF PDB coordinates and its HELIX/SHEET annotations; the GIF in the project root is retained as a visual reference, not used as the rendered protein.
+Vite + vanilla JavaScript portfolio with a persistent Three.js particle field that morphs between molecular forms as visitors scroll.
+
+## Molecular particle sequence
+
+The hero begins with distributed nucleotide-like molecules. The About and Experience sections assemble the particles into an amino-acid backbone based on chain A of `public/1tyf.pdb`, including its N, CA, C, O, and CB atom coordinates. The Research section forms a DNA double helix. All three targets are sampled into one particle population; scroll changes interpolate that same population between targets.
+
+Edit the target builders in `src/molecularShapes.js` to add or adjust procedural molecular forms. The shared surface sampler can also sample a Three.js mesh, including one loaded from GLB/GLTF, to create another target. Update the section-to-stage map and particle counts in `src/molecularConfig.js`. GPU interpolation and cursor interaction live in `src/molecularMorph.js`; shader code is in `src/particleShaders.js`.
+
+The particle count starts at 24,000 on desktop, 14,000 on lower-core-count devices, and 7,000 on mobile. The renderer reduces the active draw count if frame rate stays low, caps pixel ratio, pauses in hidden tabs, and disables motion under reduced-motion preferences.
 
 ## Run locally
 
@@ -9,10 +17,6 @@ Install Node.js, then run `npm install` and `npm run dev`. Create a production b
 ## Personalize
 
 Edit `src/content.js` to change the portfolio text. Replace `public/resume.pdf` with the finished résumé PDF. The included PDF is a placeholder.
-
-## Change the protein model
-
-Replace `public/1tyf.pdb` with another PDB-format coordinate file and update the caption in `src/main.js`. The parser reads the first model, alpha-carbon and backbone N/C coordinates, plus PDB HELIX and SHEET records. Cartoon ribbons and loops are generated from those coordinates. The visual reference for the current structure is `firstglance-rocking-1.gif`.
 
 ## Deploy
 

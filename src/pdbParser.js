@@ -1,4 +1,4 @@
-const atomNames = new Set(['N', 'CA', 'C', 'O']);
+const atomNames = new Set(['N', 'CA', 'C', 'O', 'CB']);
 
 export function parsePDB(text) {
   const secondary = [];
