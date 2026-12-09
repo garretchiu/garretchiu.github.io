@@ -52,6 +52,7 @@ export async function startMolecularMorph(canvas) {
     }
   };
   setProteinDepthWrite(false);
+  setProteinOpacity(0);
   const from = targets.protein.positions.slice();
   const to = targets.protein.positions.slice();
   const fromColors = targets.protein.colors.slice();
@@ -99,6 +100,8 @@ export async function startMolecularMorph(canvas) {
     transparent: true,
     depthWrite: false
   });
+  const originalParticleDepthTest = material.depthTest;
+  material.depthTest = false;
   const particles = new THREE.Points(geometry, material);
   particles.frustumCulled = false;
   root.add(particles);
@@ -113,8 +116,8 @@ export async function startMolecularMorph(canvas) {
   const setPointer = event => {
     pointer.set(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2);
     uniforms.uPointer.value.copy(pointer);
-    uniforms.uPointerActive.value = reducedMotion ? 0 : 1;
-    pointerActive = !reducedMotion;
+    uniforms.uPointerActive.value = reducedMotion || entrancePhase !== 'done' ? 0 : 1;
+    pointerActive = !reducedMotion && entrancePhase === 'done';
     if (dragging) {
       dragYaw += (event.clientX - dragX) * 0.012;
       dragPitch = THREE.MathUtils.clamp(dragPitch + (event.clientY - dragY) * 0.009, -Math.PI * 0.48, Math.PI * 0.48);
@@ -134,7 +137,7 @@ export async function startMolecularMorph(canvas) {
     return Math.abs(x - center.x) <= radiusX && Math.abs(y - center.y) <= radiusY;
   };
   const beginDrag = event => {
-    if (reducedMotion || event.button !== 0 || event.pointerType !== 'mouse' || !isOverMolecule(event)) return;
+    if (reducedMotion || entrancePhase !== 'done' || event.button !== 0 || event.pointerType !== 'mouse' || !isOverMolecule(event)) return;
     if (event.target.closest?.('a, button, input, textarea, select, summary, [contenteditable="true"], .nav, .hero-copy, .about-copy, .timeline-item, .project-card, .skill-group, .contact-inner, h1, h2, h3, p, .section-label, .section-heading, .scroll-cue')) return;
     dragging = true;
     dragYaw = root.rotation.y;
@@ -199,7 +202,10 @@ export async function startMolecularMorph(canvas) {
   const replayProteinEntrance = event => {
     if (currentShape !== 'protein' || !isOverMolecule(event)) return;
     if (event.target.closest?.('a, button, input, textarea, select, summary, [contenteditable="true"]')) return;
+    pointerActive = false;
+    uniforms.uPointerActive.value = 0;
     setProteinDepthWrite(false);
+    material.depthTest = false;
     entranceFrom = entranceOpacity;
     entranceDotsFrom = entranceDotsOpacity;
     entrancePhase = 'out';
@@ -305,14 +311,15 @@ export async function startMolecularMorph(canvas) {
         }
       } else {
         entranceOpacity = entranceFrom + (1 - entranceFrom) * eased;
-        const dotsIn = ease(Math.min(1, progress / 0.55));
-        const dotsOut = 1 - ease(Math.max(0, Math.min(1, (progress - 0.68) / 0.32)));
-        entranceDotsOpacity = 0.94 * dotsIn * dotsOut;
+        const dotsIn = ease(Math.min(1, progress / 0.5));
+        const dotsOut = 1 - ease(Math.max(0, Math.min(1, (progress - 0.84) / 0.16)));
+        entranceDotsOpacity = dotsIn * dotsOut;
         if (progress >= 1) {
           entranceOpacity = 1;
           entranceDotsOpacity = 0;
           entrancePhase = 'done';
           setProteinDepthWrite(true);
+          material.depthTest = originalParticleDepthTest;
         }
       }
     }
@@ -331,6 +338,7 @@ export async function startMolecularMorph(canvas) {
       frameCount = 0;
     }
     uniforms.uTime.value = elapsed;
+    uniforms.uMotion.value = reducedMotion || entrancePhase !== 'done' ? 0 : 1;
     uniforms.uProgress.value = transitionDuration === 0 ? 1 : Math.min(1, (elapsed - transitionStart) / transitionDuration);
     const stageBlend = ease(uniforms.uProgress.value);
     const proteinBlend = THREE.MathUtils.smoothstep(stageBlend, proteinFadeStart, proteinFadeEnd);
@@ -339,7 +347,7 @@ export async function startMolecularMorph(canvas) {
     particleOpacity = particleOpacityFrom + (particleOpacityTo - particleOpacityFrom) * particleBlend;
     setProteinOpacity(proteinOpacity * entranceOpacity);
     uniforms.uOpacity.value = particleOpacity + (currentShape === 'protein' ? entranceDotsOpacity : 0);
-    if (!reducedMotion) {
+    if (!reducedMotion && entrancePhase === 'done') {
       const targetYaw = dragging ? dragYaw : dragYaw + (pointerActive ? pointer.x * 0.22 : 0) + Math.sin(elapsed * 0.14) * 0.035;
       const targetPitch = dragging ? dragPitch : dragPitch + (pointerActive ? -pointer.y * 0.14 : 0) + Math.sin(elapsed * 0.11) * 0.02;
       root.rotation.y += (targetYaw - root.rotation.y) * Math.min(1, dt * 5.5);
