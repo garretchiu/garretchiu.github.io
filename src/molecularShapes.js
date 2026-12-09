@@ -396,10 +396,10 @@ export function buildParticleTargets(chains, count) {
   for (const [name, build] of Object.entries(shapeBuilders)) {
     const shape = build();
     targets[name] = sampleSurface(shape, count, MOLECULAR_PARTICLE_CONFIG.targetSeeds[name]);
-    if (name !== 'protein') disposeShape(shape);
+    disposeShape(shape);
   }
   const targetOrders = Object.fromEntries(Object.entries(targets).map(([name, target]) => [name, pointOrder(target.positions)]));
-  return {targets, targetOrders, proteinModel};
+  return {targets, targetOrders};
 }
 
 export {matchTargetToCurrent};

@@ -4,7 +4,7 @@ Vite + vanilla JavaScript portfolio with a persistent Three.js particle field th
 
 ## Molecular particle sequence
 
-The hero begins as a multicolored ribbon model of the complete 14-chain ClpP protease assembly from `public/1tyf.pdb`. The About section forms nucleotide units, Experience assembles an amino-acid backbone from chain A, and the Research section forms a DNA double helix. Scroll changes interpolate one persistent particle population between the four targets. Pointer movement rotates the model and gently moves nearby particles.
+The hero begins as a dense, multicolored particle rendering of the complete 14-chain ClpP protease assembly from `public/1tyf.pdb`. The About section forms nucleotide units, Experience assembles an amino-acid backbone from chain A, and the Research section forms a DNA double helix. Scroll transitions crossfade the stable protein particle cloud with one persistent particle population between the four targets. Pointer movement rotates the model and gently moves nearby particles.
 
 Edit the target builders in `src/molecularShapes.js` to add or adjust procedural molecular forms. The shared surface sampler can also sample a Three.js mesh, including one loaded from GLB/GLTF, to create another target. Update the section-to-stage map and particle counts in `src/molecularConfig.js`. GPU interpolation and cursor interaction live in `src/molecularMorph.js`; shader code is in `src/particleShaders.js`.
 
