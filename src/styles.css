@@ -70,7 +70,7 @@ em { font-family: var(--serif); font-weight: 400; color: var(--accent); letter-s
 .about-copy h2, .section-heading h2, .skills-section > h2, .contact-inner h2 { font: 500 clamp(38px, 4.4vw, 58px)/1.12 var(--serif); letter-spacing: -.035em; margin: 0 0 23px; }
 .about-copy > p, .timeline-body p, .project-card > p { color: #58696d; font-size: 15px; max-width: 760px; }
 .about-copy h2, .about-copy > p { color: #111; }
-.about-copy > p { font-size: 30px; line-height: 1.7; }
+.about-copy > p { font-size: 27px; line-height: 1.7; }
 .seeking { display: flex; align-items: center; gap: 13px; padding: 14px 16px; border: 1px solid var(--line); background: #f8f8f8; margin-top: 25px; max-width: 470px; }
 .seeking small, .seeking strong { display: block; }
 .seeking small { font-size: 10px; color: var(--accent); margin-bottom: 4px; }
