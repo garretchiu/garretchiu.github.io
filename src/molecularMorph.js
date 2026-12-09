@@ -64,12 +64,6 @@ export async function startMolecularMorph(canvas) {
     drift[o + 1] = Math.sin(angle) * radial;
     drift[o + 2] = z;
     tone[i] = random();
-    if (!reducedMotion) {
-      const spread = 0.48 + tone[i] * 0.58;
-      from[o] += drift[o] * spread;
-      from[o + 1] += drift[o + 1] * spread;
-      from[o + 2] += drift[o + 2] * spread;
-    }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(from, 3).setUsage(THREE.DynamicDrawUsage));
@@ -81,14 +75,14 @@ export async function startMolecularMorph(canvas) {
   geometry.setAttribute('aTone', new THREE.BufferAttribute(tone, 1));
   geometry.setDrawRange(0, count);
   const uniforms = {
-    uProgress: {value: reducedMotion ? 1 : 0},
+    uProgress: {value: 1},
     uTime: {value: 0},
     uPixelRatio: {value: 1},
     uPointerActive: {value: 0},
     uMotion: {value: reducedMotion ? 0 : 1},
     uBurst: {value: 0},
     uPointer: {value: new THREE.Vector2(10, 10)},
-    uOpacity: {value: reducedMotion ? 0 : 0.88}
+    uOpacity: {value: 0}
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -168,8 +162,8 @@ export async function startMolecularMorph(canvas) {
   window.addEventListener('pointerout', onPointerOut);
 
   let currentShape = 'protein';
-  let proteinOpacity = reducedMotion ? 1 : 0;
-  let particleOpacity = reducedMotion ? 0 : 0.88;
+  let proteinOpacity = 1;
+  let particleOpacity = 0;
   let proteinOpacityFrom = proteinOpacity;
   let proteinOpacityTo = 1;
   let particleOpacityFrom = particleOpacity;
@@ -179,7 +173,7 @@ export async function startMolecularMorph(canvas) {
   let particleFadeStart = 0.26;
   let particleFadeEnd = 1;
   let transitionStart = 0;
-  let transitionDuration = reducedMotion ? 0 : 5.2;
+  let transitionDuration = 0;
   let hidden = document.hidden;
   let lastTime = 0;
   let elapsed = 0;
