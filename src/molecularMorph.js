@@ -40,6 +40,7 @@ export async function startMolecularMorph(canvas) {
   root.scale.setScalar(innerWidth <= 800 ? 0.76 : 1);
   const topViewYaw = Math.PI / 2;
   root.rotation.y = topViewYaw;
+  root.rotation.z = Math.PI;
   scene.add(root);
   root.add(proteinModel);
   const proteinMaterials = new Set();
