@@ -42,9 +42,16 @@ export async function startMolecularMorph(canvas) {
   root.add(proteinModel);
   const proteinMaterials = new Set();
   proteinModel.traverse(object => { if (object.material) proteinMaterials.add(object.material); });
+  const proteinDepthWrite = new Map([...proteinMaterials].map(proteinMaterial => [proteinMaterial, proteinMaterial.depthWrite]));
   const setProteinOpacity = opacity => {
     for (const proteinMaterial of proteinMaterials) proteinMaterial.opacity = opacity;
   };
+  const setProteinDepthWrite = enabled => {
+    for (const [proteinMaterial, originalValue] of proteinDepthWrite) {
+      proteinMaterial.depthWrite = enabled ? originalValue : false;
+    }
+  };
+  setProteinDepthWrite(false);
   const from = targets.protein.positions.slice();
   const to = targets.protein.positions.slice();
   const fromColors = targets.protein.colors.slice();
@@ -192,6 +199,7 @@ export async function startMolecularMorph(canvas) {
   const replayProteinEntrance = event => {
     if (currentShape !== 'protein' || !isOverMolecule(event)) return;
     if (event.target.closest?.('a, button, input, textarea, select, summary, [contenteditable="true"]')) return;
+    setProteinDepthWrite(false);
     entranceFrom = entranceOpacity;
     entranceDotsFrom = entranceDotsOpacity;
     entrancePhase = 'out';
@@ -304,6 +312,7 @@ export async function startMolecularMorph(canvas) {
           entranceOpacity = 1;
           entranceDotsOpacity = 0;
           entrancePhase = 'done';
+          setProteinDepthWrite(true);
         }
       }
     }
