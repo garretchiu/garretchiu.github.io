@@ -27,7 +27,7 @@ export const particleVertexShader = `
     float influence = exp(-dot(cursorDelta, cursorDelta) * 90.0) * uPointerActive;
     viewPosition.xy += normalize(cursorDelta + vec2(0.0001)) * influence * 0.17;
     gl_Position = projectionMatrix * viewPosition;
-    gl_PointSize = clamp(uPixelRatio * (1.7 + aTone * 1.6) * (6.2 / -viewPosition.z), 1.0, 6.0 * uPixelRatio);
+    gl_PointSize = clamp(uPixelRatio * (2.5 + aTone * 1.8) * (6.2 / -viewPosition.z), 1.2, 8.0 * uPixelRatio);
     vTone = aTone;
     vDepth = clamp((-viewPosition.z - 4.0) / 7.0, 0.0, 1.0);
   }

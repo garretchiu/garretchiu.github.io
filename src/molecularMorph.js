@@ -28,7 +28,8 @@ export async function startMolecularMorph(canvas) {
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
   camera.position.set(0, 0, 8.4);
   const root = new THREE.Group();
-  root.position.x = 1.35;
+  root.position.x = innerWidth <= 800 ? 0 : 1.35;
+  root.scale.setScalar(innerWidth <= 800 ? 0.76 : 1);
   scene.add(root);
   const from = targets.protein.positions.slice();
   const to = targets.protein.positions.slice();
@@ -67,7 +68,7 @@ export async function startMolecularMorph(canvas) {
     uPointerActive: {value: 0},
     uMotion: {value: reducedMotion ? 0 : 1},
     uPointer: {value: new THREE.Vector2(10, 10)},
-    uOpacity: {value: 0.76}
+    uOpacity: {value: 0.94}
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -150,6 +151,8 @@ export async function startMolecularMorph(canvas) {
 
   function resize() {
     const width = innerWidth, height = innerHeight;
+    root.position.x = width <= 800 ? 0 : 1.35;
+    root.scale.setScalar(width <= 800 ? 0.76 : 1);
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
     renderer.setPixelRatio(Math.min(devicePixelRatio, width <= 700 ? 1.25 : 1.75));
