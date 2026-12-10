@@ -16,8 +16,8 @@ export const content = {
   featuredSkills: [
     ['Protein purification', ['Size Exclusion Chromatography (SEC)', 'Ni-NTA', 'AKTA FPLC']],
     ['Cell culture', ['Bacterial culture', 'Mammalian cell culture', 'Transformations', 'Gene deletion studies']],
-    ['Protein degradation', ['Gel-based assays', 'Fluorescence-based assays', 'SDS-PAGE']],
     ['DNA work', ['PCR', 'DNA/RNA isolation', 'DNA methylation assay']],
+    ['Protein degradation', ['Gel-based assays', 'Fluorescence-based assays', 'SDS-PAGE']],
     ['Scientific Software & Tools', ['Benchling', 'Fiji/ImageJ', 'Google Workspace']]
   ],
   projects:[{title:'Protein expression & purification',description:'A guided research project exploring recombinant protein expression, purification, and the relationship between protocol choices and yield.',techniques:['PCR','SDS-PAGE','Affinity chromatography']},{title:'Enzyme kinetics study',description:'Compared reaction rates across substrate concentrations and interpreted Michaelis–Menten behavior from replicate measurements.',techniques:['Spectrophotometry','Data analysis','Python']},{title:'A structural look at ClpP',description:'An independent exploration of the ClpP protease assembly, using molecular visualization to connect its architecture with ATP-dependent proteolysis.',techniques:['PDB','PyMOL','Structural biology'],link:'https://www.rcsb.org/structure/1TYF'}],
