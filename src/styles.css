@@ -50,6 +50,7 @@ em { font-family: var(--serif); font-weight: 400; color: var(--accent); letter-s
 .hero-side { position: absolute; right: 11%; top: 22%; text-align: right; z-index: 1; }
 .orbit-note { writing-mode: vertical-rl; display: flex; align-items: center; gap: 11px; }
 .orbit-note b { font: inherit; }
+.orbit-note b { color: #20292c; }
 .orbit-note span { color: var(--accent); }
 .orbit-note i { height: 42px; width: 1px; background: linear-gradient(#aab2b5, transparent); }
 .protein-caption { position: absolute; top: 64vh; right: 0; white-space: nowrap; font: 12px var(--sans); color: #43565a; padding: 7px 10px; background: rgba(255,255,255,.9); border: 1px solid var(--line); }
