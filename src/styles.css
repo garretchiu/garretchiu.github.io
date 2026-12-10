@@ -49,7 +49,7 @@ em { font-family: var(--serif); font-weight: 400; color: var(--accent); letter-s
 .hero-note .line { width: 34px; height: 1px; background: #aab2b5; }
 .hero-side { position: absolute; right: 11%; top: 22%; text-align: right; z-index: 1; }
 .orbit-note { writing-mode: vertical-rl; display: flex; align-items: center; gap: 11px; }
-.orbit-note b { font: inherit; }
+.orbit-note b { font: inherit; font-size: 14px; }
 .orbit-note b { color: #20292c; }
 .orbit-note span { color: var(--accent); }
 .orbit-note i { height: 42px; width: 1px; background: linear-gradient(#aab2b5, transparent); }
