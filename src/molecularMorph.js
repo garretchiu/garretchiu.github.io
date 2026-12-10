@@ -36,7 +36,7 @@ export async function startMolecularMorph(canvas) {
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
   camera.position.set(0, 0, 8.4);
   const root = new THREE.Group();
-  root.position.x = innerWidth <= 800 ? 0 : 1.35;
+  root.position.x = 0;
   root.scale.setScalar(innerWidth <= 800 ? 0.76 : 1);
   const topViewYaw = -Math.PI / 2;
   root.rotation.y = topViewYaw;
@@ -281,7 +281,7 @@ export async function startMolecularMorph(canvas) {
 
   function resize() {
     const width = innerWidth, height = innerHeight;
-    root.position.x = width <= 800 ? 0 : 1.35;
+    root.position.x = 0;
     root.scale.setScalar(width <= 800 ? 0.76 : 1);
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
