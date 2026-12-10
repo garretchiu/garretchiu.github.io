@@ -14,7 +14,7 @@ export const content = {
     {title:'Characterizing Gene Knockouts in Sinorhizobium meliloti', detail:'Grew and studied Sinorhizobium meliloti strains with targeted gene deletions to investigate the roles of specific genes in bacterial physiology. Used microscopy to observe and compare cellular morphology across knockout strains, with the goal of better understanding how specific genes influence bacterial structure and function.', images:[{label:'Wild Type (WT)',src:new URL('../10-08-26 WT Sm 5.jpg',import.meta.url).href,alt:'Wild-type Sinorhizobium meliloti microscopy image'},{label:'Gene Knockout',src:new URL('../10-08-26 DelRcdA -IptG Sm 1.jpg',import.meta.url).href,alt:'Gene-knockout Sinorhizobium meliloti microscopy image'}]}
   ],
   featuredSkills: [
-    ['Protein purification', ['Ni-NTA', 'AKTA FPLC']],
+    ['Protein purification', ['Size Exclusion Chromatography (SEC)', 'Ni-NTA', 'AKTA FPLC']],
     ['Cell culture', ['Bacterial culture', 'Mammalian cell culture', 'Transformations', 'Gene deletion studies']],
     ['Protein degradation', ['Gel-based assays', 'Fluorescence-based assays', 'SDS-PAGE']],
     ['DNA work', ['PCR', 'DNA/RNA isolation', 'DNA methylation assay']]
