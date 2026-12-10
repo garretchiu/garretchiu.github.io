@@ -122,9 +122,18 @@ em { font-family: var(--serif); font-weight: 400; color: var(--accent); letter-s
 .skill-group { border-top: 1px solid var(--line); padding-top: 15px; }
 .skill-group h3 { font-size: 17px; margin-bottom: 15px; }
 .contact-section { padding-top: 95px; min-height: 570px; }
-.contact-inner { text-align: center; padding: 85px 0 110px; }
-.contact-inner > .eyebrow { justify-content: center; color: var(--accent); }
-.contact-inner h2 { font-size: clamp(46px, 5.8vw, 72px); margin: 20px 0 26px; }
+.contact-inner { max-width: 650px; margin: 0; text-align: left; padding: 65px 0 90px; }
+.contact-inner > .eyebrow { justify-content: flex-start; color: var(--accent); }
+.contact-inner h2 { font-size: clamp(46px, 5.8vw, 72px); margin: 20px 0 18px; }
+.contact-intro { max-width: 540px; color: #303a3d; font-size: 18px; line-height: 1.65; margin-bottom: 26px; }
+.contact-items { display: grid; gap: 10px; max-width: 520px; }
+.contact-item { display: flex; align-items: center; gap: 14px; padding: 12px 15px; border: 1px solid var(--line); background: rgba(255,255,255,.82); }
+.contact-item > span:last-child { display: grid; line-height: 1.4; }
+.contact-item small { color: var(--muted); font: 600 11px/1.4 var(--sans); letter-spacing: .06em; text-transform: uppercase; }
+.contact-item strong { color: #20292c; font: 500 15px/1.5 var(--sans); }
+.contact-item i { color: var(--muted); font-style: normal; padding: 0 4px; }
+.contact-icon { width: 26px; color: var(--accent); font-size: 18px; text-align: center; }
+.contact-icon-text { font: 700 13px/20px var(--sans); border: 1px solid currentColor; border-radius: 3px; width: 20px; height: 20px; }
 .contact-email { font: 15px var(--sans); border-bottom: 1px solid #aeb8bb; padding-bottom: 6px; }
 .contact-email span { color: var(--accent); padding-left: 10px; }
 .socials { display: flex; justify-content: center; gap: 24px; margin-top: 27px; font-size: 13px; color: #58696d; }
